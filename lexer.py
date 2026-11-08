@@ -7,7 +7,6 @@ Analizador léxico (scanner) basado en expresiones regulares del módulo 're'.
 import re
 from typing import List, NamedTuple, Tuple
 
-
 # ==============================================================================
 # 1. ESTRUCTURAS DE DATOS
 # ==============================================================================
@@ -18,14 +17,12 @@ class Token(NamedTuple):
     line: int
     column: int
 
-
 class LexicalError(NamedTuple):
     """Error léxico detectado, con el texto que lo causó y su posición."""
     message: str
     char: str
     line: int
     column: int
-
 
 # ==============================================================================
 # 2. CLASE PRINCIPAL DEL ANALIZADOR LÉXICO
@@ -41,12 +38,53 @@ class Lexer:
     TOKEN_SPECIFICATION = [
         ('NEWLINE', r'\n'),
         ('SKIP', r'[ \t\r]+'),
+
+        # Los comentarios van antes que cualquier operador para que '/' no los rompa.
+        ('COMMENT_SINGLE', r'//[^\n]*'),
+        ('COMMENT_MULTI', r'/\*[\s\S]*?\*/'),  # '*?' evita pasarse al último '*/'
+
+        # FLOAT va antes que INT; si no, '3.14' se leería como '3', error y '14'.
+        ('FLOAT_LITERAL', r'\d+\.\d+'),
+        ('INT_LITERAL', r'\d+'),
+
+        # Cadena entre comillas dobles; admite escapes como \" y no cruza líneas.
+        ('STRING_LITERAL', r'"(?:\\.|[^"\\\n])*"'),
+
+        # KEYWORD antes que ID; el '\b' evita que 'integer' se lea como 'int' + 'eger'.
+        ('KEYWORD', r'\b(?:if|else|while|for|return|int|float|string|void)\b'),
+        ('ID', r'[A-Za-z_][A-Za-z0-9_]*'),
+
+        # Los relacionales de dos caracteres van antes que '<', '>' y '='.
+        ('OP_REL', r'==|!=|<=|>=|<|>'),
+        ('OP_ASSIGN', r'='),
+        ('OP_ARIT', r'[+\-*/]'),
+        ('DELIM_LPAREN', r'\('),
+        ('DELIM_RPAREN', r'\)'),
+        ('DELIM_LBRACE', r'\{'),
+        ('DELIM_RBRACE', r'\}'),
+        ('DELIM_COMMA', r','),
+        ('DELIM_SEMICOLON', r';'),
+        
         # Comodín: cualquier otro carácter es un error léxico. Siempre al final.
         ('MISMATCH', r'.'),
     ]
 
+    # Tipo exacto de token para cada palabra reservada.
+    KEYWORD_MAP = {
+        'int': 'PR_INT',
+        'float': 'PR_FLOAT',
+        'string': 'PR_STRING',
+        'void': 'PR_VOID',
+        'if': 'PR_IF',
+        'else': 'PR_ELSE',
+        'while': 'PR_WHILE',
+        'for': 'PR_FOR',
+        'return': 'PR_RETURN',
+    }
+
     def __init__(self, code: str):
         self.code = code
+
         # Un solo regex maestro; 'lastgroup' indica qué grupo hizo la coincidencia.
         tok_regex = '|'.join(
             f'(?P<{name}>{pattern})' for name, pattern in self.TOKEN_SPECIFICATION
@@ -69,8 +107,17 @@ class Lexer:
             if kind == 'NEWLINE':
                 line_start = mo.end()
                 line_num += 1
-            elif kind == 'SKIP':
+            elif kind in ('SKIP', 'COMMENT_SINGLE'):
                 continue
+            elif kind == 'COMMENT_MULTI':
+                # El comentario puede abarcar varias líneas: hay que contarlas y
+                # mover line_start para que la columna posterior sea correcta.
+                newlines = value.count('\n')
+                if newlines:
+                    line_num += newlines
+                    line_start = mo.start() + value.rfind('\n') + 1
+            elif kind == 'KEYWORD':
+                tokens.append(Token(self.KEYWORD_MAP[value], value, line_num, col_num))
             elif kind == 'MISMATCH':
                 errors.append(LexicalError("Carácter no reconocido", value, line_num, col_num))
             else:
