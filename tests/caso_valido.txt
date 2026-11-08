@@ -1,1 +1,30 @@
-// pendiente: programa con sintaxis correcta (se completa en cada entrega)
+/* Caso válido de la Fase 1
+   Usa todos los tipos de token: palabras reservadas, identificadores,
+   literales, operadores, delimitadores y comentarios. */
+
+// Declaraciones con y sin inicialización
+int limite = 100;
+float tasa = 0.5, total;
+string mensaje = "Resultado: ";
+
+int factorial(int n) {
+    if (n <= 1) {
+        return 1;
+    } else {
+        return n * factorial(n - 1);
+    }
+}
+
+void main() {
+    int i = 0; // contador
+    while (i != limite) {
+        i = i + 1;
+    }
+    for (i = 0; i >= 0; i = i - 1) {
+        total = (i + 2) * tasa / 4 - 1;
+    }
+    if (total == 3.5) {
+        imprimir("fin\n", total < 10, total > 1);
+    }
+    return;
+}

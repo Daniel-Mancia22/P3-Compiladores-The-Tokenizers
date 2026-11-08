@@ -2,14 +2,50 @@
 MÓDULO: main.py
 PROYECTO FINAL: COMPILADORES
 
-Punto de entrada del programa.
-Por ahora solo verifica que el entorno funciona; se irá completando
-con el análisis léxico (Fase 1) y el análisis sintáctico (Fase 2).
+Punto de entrada del programa. Uso:
+    python main.py <ruta_del_archivo_fuente>
+
+Fase 1: ejecuta el análisis léxico e imprime cada token y cada error léxico.
 """
+import sys
+
+from lexer import Lexer
+
+
+def read_source(path: str) -> str:
+    """Lee el archivo fuente en UTF-8; termina el programa si no se puede abrir."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return f.read()
+    except OSError as exc:
+        print(f"Error: no se pudo leer '{path}': {exc.strerror}")
+        sys.exit(1)
 
 
 def main() -> None:
-    print("Hola mundo - P3 Compiladores The Tokenizers")
+    # La consola de Windows puede no usar UTF-8 y fallaría con 'Línea' o 'LÉXICO'.
+    sys.stdout.reconfigure(encoding='utf-8')
+
+    if len(sys.argv) != 2:
+        print("Uso: python main.py <archivo_fuente>")
+        sys.exit(1)
+
+    tokens, errors = Lexer(read_source(sys.argv[1])).tokenize()
+
+    # El lexer devuelve dos listas; se unen y ordenan para imprimir en orden de aparición.
+    events = [(t.line, t.column, 'token', t) for t in tokens]
+    events += [(e.line, e.column, 'error', e) for e in errors]
+    events.sort(key=lambda ev: (ev[0], ev[1]))
+
+    for line, col, kind, item in events:
+        if kind == 'token':
+            print(f"[TOKEN] Tipo: {item.type}| Lexema: '{item.value}'| "
+                  f"Posición: [Línea {line}, Col {col}]")
+        else:
+            print(f"[ERROR LÉXICO] {item.message} '{item.char}' en "
+                  f"Posición: [Línea {line}, Col {col}]")
+
+    print(f"\nTokens: {len(tokens)} | Errores léxicos: {len(errors)}")
 
 
 if __name__ == "__main__":
