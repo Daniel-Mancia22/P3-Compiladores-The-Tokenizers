@@ -1,0 +1,79 @@
+"""
+MÓDULO: lexer.py
+PROYECTO FINAL: COMPILADORES - FASE 1
+
+Analizador léxico (scanner) basado en expresiones regulares del módulo 're'.
+"""
+import re
+from typing import List, NamedTuple, Tuple
+
+
+# ==============================================================================
+# 1. ESTRUCTURAS DE DATOS
+# ==============================================================================
+class Token(NamedTuple):
+    """Token detectado: tipo, lexema y posición (línea y columna desde 1)."""
+    type: str
+    value: str
+    line: int
+    column: int
+
+
+class LexicalError(NamedTuple):
+    """Error léxico detectado, con el texto que lo causó y su posición."""
+    message: str
+    char: str
+    line: int
+    column: int
+
+
+# ==============================================================================
+# 2. CLASE PRINCIPAL DEL ANALIZADOR LÉXICO
+# ==============================================================================
+class Lexer:
+    """
+    Transforma una cadena de código fuente en una lista de Tokens y otra de
+    Errores Léxicos. Nunca se detiene ante un error: lo registra y continúa.
+    """
+
+    # El orden importa: Python prueba las alternativas de izquierda a derecha,
+    # así que los patrones más específicos deben ir antes que los generales.
+    TOKEN_SPECIFICATION = [
+        ('NEWLINE', r'\n'),
+        ('SKIP', r'[ \t\r]+'),
+        # Comodín: cualquier otro carácter es un error léxico. Siempre al final.
+        ('MISMATCH', r'.'),
+    ]
+
+    def __init__(self, code: str):
+        self.code = code
+        # Un solo regex maestro; 'lastgroup' indica qué grupo hizo la coincidencia.
+        tok_regex = '|'.join(
+            f'(?P<{name}>{pattern})' for name, pattern in self.TOKEN_SPECIFICATION
+        )
+        self.regex = re.compile(tok_regex)
+
+    def tokenize(self) -> Tuple[List[Token], List[LexicalError]]:
+        """Devuelve (tokens válidos, errores léxicos) del código completo."""
+        tokens: List[Token] = []
+        errors: List[LexicalError] = []
+
+        line_num = 1
+        line_start = 0  # índice del primer carácter de la línea actual
+
+        for mo in self.regex.finditer(self.code):
+            kind = mo.lastgroup
+            value = mo.group()
+            col_num = mo.start() - line_start + 1
+
+            if kind == 'NEWLINE':
+                line_start = mo.end()
+                line_num += 1
+            elif kind == 'SKIP':
+                continue
+            elif kind == 'MISMATCH':
+                errors.append(LexicalError("Carácter no reconocido", value, line_num, col_num))
+            else:
+                tokens.append(Token(kind, value, line_num, col_num))
+
+        return tokens, errors
