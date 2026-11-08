@@ -16,8 +16,8 @@ automáticos ni librerías de terceros como PLY, ANTLR, Flex, Bison o Lark).
 
 | Fase | Descripción | Estado |
 |------|-------------|--------|
-| 1 | Analizador léxico (`lexer.py`) | Pendiente |
-| 2 | Analizador sintáctico (`sintactico.py`) | Pendiente |
+| 1 | Analizador léxico (`lexer.py`) | Completa ([documentación](docs/phase-1/TECHNICAL-DOCS.md)) |
+| 2 | Analizador sintáctico | Pendiente |
 
 ## Requisitos
 
@@ -30,13 +30,25 @@ automáticos ni librerías de terceros como PLY, ANTLR, Flex, Bison o Lark).
 python main.py <ruta_del_archivo_fuente>
 ```
 
-Ejemplo (cuando las fases estén implementadas):
+Ejemplos:
 
 ```bash
 python main.py tests/caso_valido.txt
+python main.py tests/caso_error.txt
 ```
 
-Actualmente `main.py` solo imprime un mensaje de prueba.
+Salida de ejemplo (Fase 1):
+
+```
+[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 2, Col 1]
+[TOKEN] Tipo: ID| Lexema: 'limite'| Posición: [Línea 2, Col 5]
+[TOKEN] Tipo: OP_ASSIGN| Lexema: '='| Posición: [Línea 2, Col 12]
+[ERROR LÉXICO] Carácter no reconocido '$' en Posición: [Línea 2, Col 14]
+[TOKEN] Tipo: INT_LITERAL| Lexema: '100'| Posición: [Línea 2, Col 16]
+```
+
+Al final se muestra un resumen: `Tokens: N | Errores léxicos: M`. Actualmente
+`main.py` ejecuta solo el análisis léxico; el sintáctico se agregará en la Fase 2.
 
 ## Especificaciones técnicas
 
@@ -48,27 +60,35 @@ Actualmente `main.py` solo imprime un mensaje de prueba.
 - **Formato de salida léxica:**
   `[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 1, Col 1]`
 - **Errores:** el programa nunca se detiene ante un error; lo reporta y continúa.
-- **Gramática (Fase 2):** se documentará en `GRAMATICA.md`.
+- **Gramática (Fase 2):** se definirá y documentará en esa fase.
 
 ## Estructura del repositorio
 
 ```
-P3 Compiladores – The Tokenizers/
+P3-Compiladores-The-Tokenizers/
 ├── docs/
+│   ├── phase-1/
+│   │   ├── ASSIGNMENT.md      # Indicaciones del entregable
+│   │   └── TECHNICAL-DOCS.md  # Lo implementado
 │   └── devs/
 │       ├── README.md          # Guía para desarrolladores
 │       └── CONTRIBUTING.md    # Flujo de trabajo con Git y convenciones
 ├── tests/
 │   ├── caso_valido.txt        # Programa sin errores
 │   └── caso_error.txt         # Programa con errores intencionales
+├── lexer.py                   # Analizador léxico (Fase 1)
 ├── main.py                    # Punto de entrada
 ├── .gitattributes
 ├── .gitignore
 └── README.md
 ```
 
-Los módulos `lexer.py`, `sintactico.py` y `GRAMATICA.md` se agregarán
-progresivamente en cada fase.
+## Documentación de las fases
+
+- **Fase 1 – Análisis léxico**
+  - [Enunciado](docs/phase-1/ASSIGNMENT.md): indicaciones del entregable.
+  - [Documentación técnica](docs/phase-1/TECHNICAL-DOCS.md): requisitos,
+    tokens, diseño, errores, pruebas y decisiones.
 
 ## Equipo
 

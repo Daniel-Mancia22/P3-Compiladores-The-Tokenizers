@@ -8,6 +8,9 @@ ver el [README principal](../../README.md).
 - [CONTRIBUTING.md](CONTRIBUTING.md): flujo de ramas (GitFlow simplificado),
   cómo clonar y configurar el repo, estructura de commits y pull request
   `develop` → `main`. Incluye diagramas del flujo.
+- [Fase 1 – Enunciado](../phase-1/ASSIGNMENT.md): indicaciones del entregable.
+- [Fase 1 – Documentación técnica](../phase-1/TECHNICAL-DOCS.md): lo
+  implementado en el análisis léxico.
 
 ## Stack
 
@@ -35,4 +38,5 @@ todos en una sola ejecución sin detenerse.
 ## Qué no subir al repositorio
 
 IDEs (`.vscode/`, `.idea/`), `__pycache__/`, entornos virtuales, archivos del
-sistema (`.DS_Store`, `Thumbs.db`)
+sistema (`.DS_Store`, `Thumbs.db`) ni los `.docx` de los enunciados. Ya están
+cubiertos por `.gitignore`.
