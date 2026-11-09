@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Any, List, Optional
 
 @dataclass
@@ -101,3 +101,25 @@ class FunctionDecl(Node):
 @dataclass
 class Program(Node):
     body: List[Node]         # VarDecl y FunctionDecl globales
+
+def dump(node, indent=0):
+    """Devuelve el árbol como texto, un nodo por línea, con sangría."""
+    pad = '  ' * indent
+    if isinstance(node, list):
+        return ''.join(dump(n, indent) for n in node)
+    if not isinstance(node, Node):
+        return f"{pad}{node!r}\n"
+
+    # Campos simples (texto, números): van en la misma línea del nodo
+    simples = [f"{f.name}={getattr(node, f.name)!r}" for f in fields(node)
+               if f.name not in ('line', 'column')
+               and not isinstance(getattr(node, f.name), (Node, list))
+               and getattr(node, f.name) is not None]
+    salida = f"{pad}{type(node).__name__}({', '.join(simples)})\n"
+
+    # Campos que son nodos o listas: se imprimen debajo, más indentados
+    for f in fields(node):
+        valor = getattr(node, f.name)
+        if isinstance(valor, (Node, list)) and valor != []:
+            salida += f"{pad}  {f.name}:\n" + dump(valor, indent + 2)
+    return salida
