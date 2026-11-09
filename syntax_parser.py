@@ -1,5 +1,5 @@
 from lexer import Token
-from ast_nodes import Literal, Identifier, BinOp
+from ast_nodes import Literal, Identifier, BinOp, UnaryOp, Call, Assign
 
 
 class ParseError(Exception):
@@ -16,7 +16,7 @@ class Parser:
         # Copiamos la lista y le agregamos un token especial al final: EOF.
         # Así, si el código termina antes de lo esperado, nunca nos salimos de la lista.
         last = tokens[-1] if tokens else Token('', '', 1, 1)
-        self.tokens = list(tokens) + [Token('EOF', '', last.line, last.column)]
+        self.tokens = list(tokens) + [Token('EOF', '', last.line, last.column + len(last.value))]
         self.pos = 0          # índice del token actual
         self.errors = []      # aquí guardaremos los errores encontrados
 
@@ -60,7 +60,7 @@ class Parser:
             return Identifier(tok.line, tok.column, tok.value)
         if tok.type == 'DELIM_LPAREN':
             self.advance()
-            expr = self.additive()      # dentro del paréntesis, se empieza de nuevo
+            expr = self.expression()      # dentro del paréntesis, se empieza de nuevo
             self.expect('DELIM_RPAREN', "')' para cerrar la expresión")
             return expr
         # Ningún caso anterior: no hay una expresión aquí
@@ -69,10 +69,10 @@ class Parser:
                          tok.line, tok.column)
 
     def multiplicative(self):
-        node = self.primary()
+        node = self.unary()
         while self.check('OP_ARIT') and self.peek().value in ('*', '/'):
             op = self.advance()
-            node = BinOp(op.line, op.column, op.value, node, self.primary())
+            node = BinOp(op.line, op.column, op.value, node, self.unary())
         return node
 
     def additive(self):
@@ -81,3 +81,40 @@ class Parser:
             op = self.advance()
             node = BinOp(op.line, op.column, op.value, node, self.multiplicative())
         return node
+
+    def call(self):
+        node = self.primary()
+        # Solo un identificador puede llamarse como función
+        if isinstance(node, Identifier) and self.check('DELIM_LPAREN'):
+            self.advance()                       # consume '('
+            args = []
+            if not self.check('DELIM_RPAREN'):   # ¿hay argumentos?
+                args.append(self.expression())
+                while self.match('DELIM_COMMA'):
+                    args.append(self.expression())
+            self.expect('DELIM_RPAREN', "')' al cerrar la llamada")
+            return Call(node.line, node.column, node.name, args)
+        return node
+
+    def unary(self):
+        if self.check('OP_ARIT') and self.peek().value == '-':
+            op = self.advance()
+            return UnaryOp(op.line, op.column, '-', self.unary())
+        return self.call()
+
+    def relational(self):
+        node = self.additive()
+        while self.check('OP_REL'):
+            op = self.advance()
+            node = BinOp(op.line, op.column, op.value, node, self.additive())
+        return node
+
+    def expression(self):
+        left = self.relational()
+        if self.check('OP_ASSIGN'):
+            eq = self.advance()
+            if not isinstance(left, Identifier):
+                raise ParseError("El lado izquierdo de '=' debe ser una variable",
+                                 eq.line, eq.column)
+            return Assign(left.line, left.column, left.name, self.expression())
+        return left
