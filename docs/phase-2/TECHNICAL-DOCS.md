@@ -81,12 +81,12 @@ define en términos del nivel inmediatamente superior (más fuerte).
 
 ```mermaid
 flowchart TD
-    E[expression<br/>asignación] --> R[relational<br/>OP_REL]
-    R --> A[additive<br/>+ -]
-    A --> M[multiplicative<br/>* /]
-    M --> U[unary<br/>- prefijo]
-    U --> C[call<br/>f&#40;args&#41;]
-    C --> P[primary<br/>literal, ID, &#40; expr &#41;]
+    E["expression<br/>asignación"] --> R["relational<br/>OP_REL"]
+    R --> A["additive<br/>+ -"]
+    A --> M["multiplicative<br/>* /"]
+    M --> U["unary<br/>- prefijo"]
+    U --> C["call<br/>f(args)"]
+    C --> P["primary<br/>literal, ID, ( expr )"]
     P -. paréntesis .-> E
 ```
 
@@ -197,20 +197,20 @@ seguro:
 
 ```mermaid
 flowchart TD
-    S([Error sintáctico atrapado]) --> G[Guardar en self.errors]
-    G --> Y{¿Token actual es punto seguro<br/>y estamos fuera de llaves?}
-    Y -- Sí --> F[Fin de synchronize]
-    Y -- No --> A[Consumir token]
-    A --> T{¿Qué token era?}
-    T -- '{' --> D1[profundidad + 1]
-    T -- '}' --> D2[profundidad - 1<br/>si llegó a 0: fin]
-    T -- ';' con profundidad 0 --> F
-    T -- otro --> Y
+    S(["Error sintáctico atrapado"]) --> G["Guardar en self.errors"]
+    G --> Y{"¿Token actual es punto seguro<br/>y estamos fuera de llaves?"}
+    Y -- "Sí" --> F["Fin de synchronize"]
+    Y -- "No" --> A["Consumir token"]
+    A --> T{"¿Qué token era?"}
+    T -- "{" --> D1["profundidad + 1"]
+    T -- "}" --> D2["profundidad - 1<br/>si llegó a 0: fin"]
+    T -- "; con profundidad 0" --> F
+    T -- "otro" --> Y
     D1 --> Y
     D2 --> Y
-    F --> P{¿Se avanzó respecto<br/>al inicio de la sentencia?}
-    P -- No --> X[Forzar avance de un token]
-    P -- Sí --> R([Continuar con la siguiente sentencia])
+    F --> P{"¿Se avanzó respecto<br/>al inicio de la sentencia?"}
+    P -- "No" --> X["Forzar avance de un token"]
+    P -- "Sí" --> R(["Continuar con la siguiente sentencia"])
     X --> R
 ```
 
