@@ -172,7 +172,12 @@ class Parser:
         lbrace = self.expect('DELIM_LBRACE', "'{'")
         stmts = []
         while not self.check('DELIM_RBRACE', 'EOF'):
-            stmts.extend(self.statement())
+            start = self.pos
+            try:
+                stmts.extend(self.statement())
+            except ParseError as err:
+                self.errors.append(err)
+                self.recover(start)
         self.expect('DELIM_RBRACE', "'}' para cerrar el bloque")
         return Block(lbrace.line, lbrace.column, stmts)
 
@@ -219,7 +224,12 @@ class Parser:
         """Punto de entrada: devuelve (Program, lista_de_errores)."""
         body = []
         while not self.check('EOF'):
-            body.extend(self.declaration())
+            start = self.pos
+            try:
+                body.extend(self.declaration())
+            except ParseError as err:
+                self.errors.append(err)
+                self.recover(start)
         return Program(1, 1, body), self.errors
 
     def declaration(self):
@@ -252,3 +262,27 @@ class Parser:
         body = self.block()
         return FunctionDecl(type_tok.line, type_tok.column, type_tok.value,
                             name_tok.value, params, body)
+
+    def synchronize(self):
+        """Descarta tokens hasta un punto seguro."""
+        depth = 0
+        while not self.check('EOF'):
+            # Fuera de llaves, un inicio de sentencia o un '}' es punto seguro
+            if depth == 0 and self.check(*TYPE_TOKENS, 'PR_IF', 'PR_WHILE',
+                                         'PR_FOR', 'PR_RETURN', 'DELIM_RBRACE'):
+                return
+            tok = self.advance()
+            if tok.type == 'DELIM_LBRACE':
+                depth += 1                      # entramos a un bloque: lo saltamos entero
+            elif tok.type == 'DELIM_RBRACE':
+                depth -= 1
+                if depth == 0:
+                    return
+            elif tok.type == 'DELIM_SEMICOLON' and depth == 0:
+                return                          # terminó la sentencia
+
+    def recover(self, start_pos):
+        """Sincroniza y garantiza que el parser avance (evita bucles infinitos)."""
+        self.synchronize()
+        if self.pos == start_pos and not self.check('EOF'):
+            self.advance()
