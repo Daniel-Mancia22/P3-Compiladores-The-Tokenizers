@@ -1,4 +1,5 @@
 from lexer import Token
+from ast_nodes import Literal, Identifier, BinOp
 
 
 class ParseError(Exception):
@@ -48,3 +49,35 @@ class Parser:
         encontrado = 'fin de archivo' if tok.type == 'EOF' else f"'{tok.value}'"
         raise ParseError(f"Se esperaba {descripcion} pero se encontró {encontrado}",
                          tok.line, tok.column)
+    def primary(self):
+        tok = self.peek()
+        if tok.type in ('INT_LITERAL', 'FLOAT_LITERAL', 'STRING_LITERAL'):
+            self.advance()
+            # 'INT_LITERAL' -> 'INT'
+            return Literal(tok.line, tok.column, tok.type.split('_')[0], tok.value)
+        if tok.type == 'ID':
+            self.advance()
+            return Identifier(tok.line, tok.column, tok.value)
+        if tok.type == 'DELIM_LPAREN':
+            self.advance()
+            expr = self.additive()      # dentro del paréntesis, se empieza de nuevo
+            self.expect('DELIM_RPAREN', "')' para cerrar la expresión")
+            return expr
+        # Ningún caso anterior: no hay una expresión aquí
+        encontrado = 'fin de archivo' if tok.type == 'EOF' else f"'{tok.value}'"
+        raise ParseError(f"Se esperaba una expresión pero se encontró {encontrado}",
+                         tok.line, tok.column)
+
+    def multiplicative(self):
+        node = self.primary()
+        while self.check('OP_ARIT') and self.peek().value in ('*', '/'):
+            op = self.advance()
+            node = BinOp(op.line, op.column, op.value, node, self.primary())
+        return node
+
+    def additive(self):
+        node = self.multiplicative()
+        while self.check('OP_ARIT') and self.peek().value in ('+', '-'):
+            op = self.advance()
+            node = BinOp(op.line, op.column, op.value, node, self.multiplicative())
+        return node
