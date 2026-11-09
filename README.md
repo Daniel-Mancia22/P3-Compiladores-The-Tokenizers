@@ -71,6 +71,9 @@ Salida de ejemplo (Fase 2):
 
 ## Estructura del repositorio
 
+## Estructura del repositorio
+
+```
 P3-Compiladores-The-Tokenizers/
 ├── docs/
 │   ├── phase-1/
@@ -94,6 +97,7 @@ P3-Compiladores-The-Tokenizers/
 ├── .gitattributes
 ├── .gitignore
 └── README.md
+```
 
 ## Documentación de las fases
 
