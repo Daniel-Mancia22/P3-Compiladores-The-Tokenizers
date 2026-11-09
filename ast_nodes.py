@@ -83,3 +83,21 @@ class For(Node):
     cond: Optional[Node]
     step: Optional[Node]
     body: Node
+
+@dataclass
+class Param(Node):
+    param_type: str
+    name: str
+
+
+@dataclass
+class FunctionDecl(Node):
+    return_type: str
+    name: str
+    params: List[Param]
+    body: Node               # un Block
+
+
+@dataclass
+class Program(Node):
+    body: List[Node]         # VarDecl y FunctionDecl globales

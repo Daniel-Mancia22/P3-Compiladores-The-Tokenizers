@@ -1,6 +1,7 @@
 from lexer import Token
 from ast_nodes import (Literal, Identifier, BinOp, UnaryOp, Call, Assign,
-                       VarDecl, ExprStmt, Return, Block, If, While, For)
+                       VarDecl, ExprStmt, Return, Block, If, While, For,
+                       Param, FunctionDecl, Program)
 
 TYPE_TOKENS = ('PR_INT', 'PR_FLOAT', 'PR_STRING', 'PR_VOID')
 
@@ -213,3 +214,41 @@ class Parser:
         self.expect('DELIM_RPAREN', "')' al final del for")
 
         return For(kw.line, kw.column, init, cond, step, self.single_statement())
+
+    def parse(self):
+        """Punto de entrada: devuelve (Program, lista_de_errores)."""
+        body = []
+        while not self.check('EOF'):
+            body.extend(self.declaration())
+        return Program(1, 1, body), self.errors
+
+    def declaration(self):
+        """Declaración global. Devuelve una LISTA (por 'int a, b;')."""
+        if not self.check(*TYPE_TOKENS):
+            tok = self.peek()
+            raise ParseError(f"Se esperaba una declaración (tipo de dato) pero se encontró '{tok.value}'",
+                             tok.line, tok.column)
+        type_tok = self.advance()
+        name_tok = self.expect('ID', "un identificador")
+        if self.check('DELIM_LPAREN'):
+            return [self.function_rest(type_tok, name_tok)]
+        return self.var_decl_rest(type_tok, name_tok)
+
+    def function_rest(self, type_tok, name_tok):
+        self.expect('DELIM_LPAREN', "'('")
+        params = []
+        if not self.check('DELIM_RPAREN'):            # ¿hay parámetros?
+            while True:
+                if not self.check(*TYPE_TOKENS):
+                    tok = self.peek()
+                    raise ParseError(f"Se esperaba el tipo del parámetro pero se encontró '{tok.value}'",
+                                     tok.line, tok.column)
+                ptype = self.advance()
+                pname = self.expect('ID', "el nombre del parámetro")
+                params.append(Param(pname.line, pname.column, ptype.value, pname.value))
+                if not self.match('DELIM_COMMA'):
+                    break
+        self.expect('DELIM_RPAREN', "')' después de los parámetros")
+        body = self.block()
+        return FunctionDecl(type_tok.line, type_tok.column, type_tok.value,
+                            name_tok.value, params, body)
