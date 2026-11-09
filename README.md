@@ -111,7 +111,7 @@ P3-Compiladores-The-Tokenizers/
 |------------|------|
 | Daniel Mancia | `jmancia` |
 | Josue Tespan  | `jIsrael` |
-| _(por completar)_ | _(por completar)_ |
+| Milton Cuadra | _(por completar)_ |
 
 ## Para desarrolladores
 
