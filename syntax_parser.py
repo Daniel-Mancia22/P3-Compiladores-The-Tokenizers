@@ -1,5 +1,8 @@
 from lexer import Token
-from ast_nodes import Literal, Identifier, BinOp, UnaryOp, Call, Assign
+from ast_nodes import (Literal, Identifier, BinOp, UnaryOp, Call, Assign,
+                       VarDecl, ExprStmt, Return, Block)
+
+TYPE_TOKENS = ('PR_INT', 'PR_FLOAT', 'PR_STRING', 'PR_VOID')
 
 
 class ParseError(Exception):
@@ -118,3 +121,50 @@ class Parser:
                                  eq.line, eq.column)
             return Assign(left.line, left.column, left.name, self.expression())
         return left
+
+    def var_decl_rest(self, type_tok, name_tok):
+        """Parsea lo que sigue a 'tipo nombre': [= expr] {, nombre [= expr]} ';'
+        Devuelve una LISTA de VarDecl."""
+        decls = []
+        while True:
+            init = self.expression() if self.match('OP_ASSIGN') else None
+            decls.append(VarDecl(name_tok.line, name_tok.column,
+                                 type_tok.value, name_tok.value, init))
+            if not self.match('DELIM_COMMA'):
+                break
+            name_tok = self.expect('ID', "un identificador")
+        self.expect('DELIM_SEMICOLON', "';' al final de la declaración")
+        return decls
+
+    def return_stmt(self):
+        kw = self.advance()                      # consume 'return'
+        value = None if self.check('DELIM_SEMICOLON') else self.expression()
+        self.expect('DELIM_SEMICOLON', "';' después de 'return'")
+        return Return(kw.line, kw.column, value)
+
+    def single_statement(self):
+        """Una sentencia que produce UN solo nodo."""
+        tok = self.peek()
+        if tok.type == 'PR_RETURN':
+            return self.return_stmt()
+        if tok.type == 'DELIM_LBRACE':
+            return self.block()
+        expr = self.expression()                 # sentencia de expresión
+        self.expect('DELIM_SEMICOLON', "';' al final de la sentencia")
+        return ExprStmt(tok.line, tok.column, expr)
+
+    def statement(self):
+        """Una sentencia dentro de un bloque. Devuelve una LISTA de nodos."""
+        if self.check(*TYPE_TOKENS):
+            type_tok = self.advance()
+            name_tok = self.expect('ID', "un identificador")
+            return self.var_decl_rest(type_tok, name_tok)
+        return [self.single_statement()]
+
+    def block(self):
+        lbrace = self.expect('DELIM_LBRACE', "'{'")
+        stmts = []
+        while not self.check('DELIM_RBRACE', 'EOF'):
+            stmts.extend(self.statement())
+        self.expect('DELIM_RBRACE', "'}' para cerrar el bloque")
+        return Block(lbrace.line, lbrace.column, stmts)

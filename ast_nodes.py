@@ -1,6 +1,5 @@
 from dataclasses import dataclass
-from typing import List
-
+from typing import List, Optional
 
 @dataclass
 class Node:
@@ -43,3 +42,24 @@ class Assign(Node):
 class Call(Node):
     name: str           # nombre de la función
     args: List[Node]    # lista de argumentos (cada uno es una expresión)
+
+@dataclass
+class VarDecl(Node):
+    var_type: str            # 'int', 'float', ...
+    name: str
+    init: Optional[Node]     # None si no tiene valor inicial
+
+
+@dataclass
+class ExprStmt(Node):
+    expr: Node
+
+
+@dataclass
+class Return(Node):
+    value: Optional[Node]    # None en 'return;'
+
+
+@dataclass
+class Block(Node):
+    stmts: List[Node]
