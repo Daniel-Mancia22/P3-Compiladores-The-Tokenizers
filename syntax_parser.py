@@ -1,6 +1,6 @@
 from lexer import Token
 from ast_nodes import (Literal, Identifier, BinOp, UnaryOp, Call, Assign,
-                       VarDecl, ExprStmt, Return, Block)
+                       VarDecl, ExprStmt, Return, Block, If, While, For)
 
 TYPE_TOKENS = ('PR_INT', 'PR_FLOAT', 'PR_STRING', 'PR_VOID')
 
@@ -145,6 +145,12 @@ class Parser:
     def single_statement(self):
         """Una sentencia que produce UN solo nodo."""
         tok = self.peek()
+        if tok.type == 'PR_IF':
+            return self.if_stmt()
+        if tok.type == 'PR_WHILE':
+            return self.while_stmt()
+        if tok.type == 'PR_FOR':
+            return self.for_stmt()
         if tok.type == 'PR_RETURN':
             return self.return_stmt()
         if tok.type == 'DELIM_LBRACE':
@@ -168,3 +174,42 @@ class Parser:
             stmts.extend(self.statement())
         self.expect('DELIM_RBRACE', "'}' para cerrar el bloque")
         return Block(lbrace.line, lbrace.column, stmts)
+
+    def if_stmt(self):
+        kw = self.advance()                                   # consume 'if'
+        self.expect('DELIM_LPAREN', "'(' después de 'if'")
+        cond = self.expression()
+        self.expect('DELIM_RPAREN', "')' después de la condición")
+        then = self.single_statement()
+        otherwise = self.single_statement() if self.match('PR_ELSE') else None
+        return If(kw.line, kw.column, cond, then, otherwise)
+
+    def while_stmt(self):
+        kw = self.advance()                                   # consume 'while'
+        self.expect('DELIM_LPAREN', "'(' después de 'while'")
+        cond = self.expression()
+        self.expect('DELIM_RPAREN', "')' después de la condición")
+        return While(kw.line, kw.column, cond, self.single_statement())
+
+    def for_stmt(self):
+        kw = self.advance()                                   # consume 'for'
+        self.expect('DELIM_LPAREN', "'(' después de 'for'")
+
+        # Parte 1: inicialización
+        if self.check(*TYPE_TOKENS):                          # for (int i = 0; ...
+            type_tok = self.advance()
+            name_tok = self.expect('ID', "un identificador")
+            init = self.var_decl_rest(type_tok, name_tok)     # ya consume el ';'
+        else:                                                 # for (i = 0; ... o for (;
+            init = None if self.check('DELIM_SEMICOLON') else self.expression()
+            self.expect('DELIM_SEMICOLON', "';' después de la inicialización del for")
+
+        # Parte 2: condición
+        cond = None if self.check('DELIM_SEMICOLON') else self.expression()
+        self.expect('DELIM_SEMICOLON', "';' después de la condición del for")
+
+        # Parte 3: paso
+        step = None if self.check('DELIM_RPAREN') else self.expression()
+        self.expect('DELIM_RPAREN', "')' al final del for")
+
+        return For(kw.line, kw.column, init, cond, step, self.single_statement())

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Any, List, Optional
 
 @dataclass
 class Node:
@@ -63,3 +63,23 @@ class Return(Node):
 @dataclass
 class Block(Node):
     stmts: List[Node]
+
+@dataclass
+class If(Node):
+    cond: Node
+    then: Node
+    otherwise: Optional[Node]    # None si no hay else
+
+
+@dataclass
+class While(Node):
+    cond: Node
+    body: Node
+
+
+@dataclass
+class For(Node):
+    init: Any                    # lista de VarDecl, una expresión o None
+    cond: Optional[Node]
+    step: Optional[Node]
+    body: Node
