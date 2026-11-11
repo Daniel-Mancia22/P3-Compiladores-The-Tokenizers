@@ -17,7 +17,7 @@ automáticos ni librerías de terceros como PLY, ANTLR, Flex, Bison o Lark).
 | Fase | Descripción | Estado |
 |------|-------------|--------|
 | 1 | Analizador léxico (`lexer.py`) | Completa ([documentación](docs/phase-1/TECHNICAL-DOCS.md)) |
-| 2 | Analizador sintáctico | Pendiente |
+| 2 | Analizador sintáctico (`syntax_parser.py`, `ast_nodes.py`) | Completa ([documentación](docs/phase-2/TECHNICAL-DOCS.md)) |
 
 ## Requisitos
 
@@ -36,6 +36,9 @@ Ejemplos:
 python main.py tests/caso_valido.txt
 python main.py tests/caso_error.txt
 ```
+```bash
+python -m unittest test_parser -v
+```
 
 Salida de ejemplo (Fase 1):
 
@@ -47,8 +50,10 @@ Salida de ejemplo (Fase 1):
 [TOKEN] Tipo: INT_LITERAL| Lexema: '100'| Posición: [Línea 2, Col 16]
 ```
 
-Al final se muestra un resumen: `Tokens: N | Errores léxicos: M`. Actualmente
-`main.py` ejecuta solo el análisis léxico; el sintáctico se agregará en la Fase 2.
+Al final del análisis léxico se muestra un resumen: `Tokens: N | Errores léxicos: M`.
+A continuación `main.py` ejecuta el análisis sintáctico: imprime los errores sintácticos con su posición y, si el programa no tiene errores de ningún tipo, muestra el AST con sangría.
+
+Salida de ejemplo (Fase 2):
 
 ## Especificaciones técnicas
 
@@ -60,7 +65,11 @@ Al final se muestra un resumen: `Tokens: N | Errores léxicos: M`. Actualmente
 - **Formato de salida léxica:**
   `[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 1, Col 1]`
 - **Errores:** el programa nunca se detiene ante un error; lo reporta y continúa.
-- **Gramática (Fase 2):** se definirá y documentará en esa fase.
+- **Gramática (Fase 2):** parser descendente recursivo con precedencia de operadores, AST y recuperación de errores en modo pánico. La gramática completa está en la [documentación técnica de la Fase 2](docs/phase-2/TECHNICAL-DOCS.md).
+- **Formato de errores sintácticos:**
+  `[ERROR SINTÁCTICO] Se esperaba ';' pero se encontró 'int' en Posición: [Línea 3, Col 1]`
+
+## Estructura del repositorio
 
 ## Estructura del repositorio
 
@@ -69,14 +78,21 @@ P3-Compiladores-The-Tokenizers/
 ├── docs/
 │   ├── phase-1/
 │   │   ├── ASSIGNMENT.md      # Indicaciones del entregable
-│   │   └── TECHNICAL-DOCS.md  # Lo implementado
+│   │   └── TECHNICAL-DOCS.md  # Lo implementado en la Fase 1
+│   ├── phase-2/
+│   │   └── TECHNICAL-DOCS.md  # Lo implementado en la Fase 2
 │   └── devs/
 │       ├── README.md          # Guía para desarrolladores
 │       └── CONTRIBUTING.md    # Flujo de trabajo con Git y convenciones
 ├── tests/
 │   ├── caso_valido.txt        # Programa sin errores
-│   └── caso_error.txt         # Programa con errores intencionales
+│   ├── caso_error.txt         # Programa con errores léxicos intencionales
+│   └── fase2/
+│       └── caso_error_sintactico.txt  # Programa con errores sintácticos
 ├── lexer.py                   # Analizador léxico (Fase 1)
+├── syntax_parser.py           # Analizador sintáctico (Fase 2)
+├── ast_nodes.py               # Nodos del AST (Fase 2)
+├── test_parser.py             # Pruebas automáticas de la Fase 2
 ├── main.py                    # Punto de entrada
 ├── .gitattributes
 ├── .gitignore
@@ -89,14 +105,17 @@ P3-Compiladores-The-Tokenizers/
   - [Enunciado](docs/phase-1/ASSIGNMENT.md): indicaciones del entregable.
   - [Documentación técnica](docs/phase-1/TECHNICAL-DOCS.md): requisitos,
     tokens, diseño, errores, pruebas y decisiones.
+- **Fase 2 – Análisis sintáctico**
+  - [Documentación técnica](docs/phase-2/TECHNICAL-DOCS.md): gramática,
+    precedencia, nodos del AST, recuperación de errores, pruebas y decisiones.
 
 ## Equipo
 
 | Integrante | Rama |
 |------------|------|
 | Daniel Mancia | `jmancia` |
-| _(por completar)_ | _(por completar)_ |
-| _(por completar)_ | _(por completar)_ |
+| Josue Tespan  | `jIsrael` |
+| Milton Cuadra | _(por completar)_ |
 
 ## Para desarrolladores
 

@@ -5,11 +5,14 @@ PROYECTO FINAL: COMPILADORES
 Punto de entrada del programa. Uso:
     python main.py <ruta_del_archivo_fuente>
 
-Fase 1: ejecuta el análisis léxico e imprime cada token y cada error léxico.
+Fase 1: análisis léxico (tokens y errores léxicos).
+Fase 2: análisis sintáctico (errores sintácticos y AST).
 """
 import sys
 
+from ast_nodes import dump
 from lexer import Lexer
+from syntax_parser import Parser
 
 
 def read_source(path: str) -> str:
@@ -30,6 +33,7 @@ def main() -> None:
         print("Uso: python main.py <archivo_fuente>")
         sys.exit(1)
 
+    # ---------------- Fase 1: análisis léxico ----------------
     tokens, errors = Lexer(read_source(sys.argv[1])).tokenize()
 
     # El lexer devuelve dos listas; se unen y ordenan para imprimir en orden de aparición.
@@ -46,6 +50,21 @@ def main() -> None:
                   f"Posición: [Línea {line}, Col {col}]")
 
     print(f"\nTokens: {len(tokens)} | Errores léxicos: {len(errors)}")
+
+    # ---------------- Fase 2: análisis sintáctico ----------------
+    program, syntax_errors = Parser(tokens).parse()
+
+    print("\n=== ANÁLISIS SINTÁCTICO ===")
+    for err in syntax_errors:
+        print(f"[ERROR SINTÁCTICO] {err.message} en "
+              f"Posición: [Línea {err.line}, Col {err.column}]")
+    print(f"Errores sintácticos: {len(syntax_errors)}")
+
+    if not errors and not syntax_errors:
+        print("\n=== AST ===")
+        print(dump(program), end="")
+    else:
+        print("\n(AST no mostrado: el programa tiene errores)")
 
 
 if __name__ == "__main__":
