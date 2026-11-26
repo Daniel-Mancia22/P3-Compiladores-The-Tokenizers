@@ -7,11 +7,13 @@ Punto de entrada del programa. Uso:
 
 Fase 1: análisis léxico (tokens y errores léxicos).
 Fase 2: análisis sintáctico (errores sintácticos y AST).
+Fase 3: análisis semántico (errores semánticos y tabla de símbolos).
 """
 import sys
 
 from ast_nodes import dump
 from lexer import Lexer
+from semantico import SemanticAnalyzer, format_table
 from syntax_parser import Parser
 
 
@@ -60,11 +62,22 @@ def main() -> None:
               f"Posición: [Línea {err.line}, Col {err.column}]")
     print(f"Errores sintácticos: {len(syntax_errors)}")
 
-    if not errors and not syntax_errors:
+    # ---------------- Fase 3: análisis semántico ----------------
+    table, semantic_errors = SemanticAnalyzer().analyze(program)
+
+    print("\n=== ANÁLISIS SEMÁNTICO ===")
+    for err in semantic_errors:
+        print(f"[ERROR SEMÁNTICO] {err.message} en "
+              f"Posición: [Línea {err.line}, Col {err.column}]")
+    print(f"Errores semánticos: {len(semantic_errors)}")
+
+    if not errors and not syntax_errors and not semantic_errors:
+        print("\n=== TABLA DE SÍMBOLOS ===")
+        print(format_table(table))
         print("\n=== AST ===")
         print(dump(program), end="")
     else:
-        print("\n(AST no mostrado: el programa tiene errores)")
+        print("\n(AST y tabla final no mostrados: el programa tiene errores)")
 
 
 if __name__ == "__main__":

@@ -2,14 +2,32 @@
 MÓDULO: semantico.py
 PROYECTO FINAL: COMPILADORES - FASE 3
 
-Analizador Semántico: recorre el AST de la Fase 2 con un método visit_<Tipo>
-por cada tipo de nodo, mantiene una Tabla de Símbolos con ámbitos anidados y
-verifica tipos, declaraciones, llamadas y returns.
+Analizador Semántico: recorre el AST de ast_nodes.py con métodos visit_<Clase>,
+mantiene una Tabla de Símbolos con ámbitos anidados y verifica tipos,
+declaraciones, llamadas y returns.
 """
 
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
-from syntax_parser import ASTNode
+from ast_nodes import (
+    Assign,
+    BinOp,
+    Block,
+    Call,
+    ExprStmt,
+    For,
+    FunctionDecl,
+    Identifier,
+    If,
+    Literal,
+    Node,
+    Param,
+    Program,
+    Return,
+    UnaryOp,
+    VarDecl,
+    While,
+)
 
 # ==============================================================================
 # 1. ESTRUCTURAS DE DATOS
@@ -94,7 +112,6 @@ def assignable(target: str, value: str) -> bool:
         return False
     if target == value:
         return True
-    # Promoción numérica permitida: asignar int a float
     if target == "float" and value == "int":
         return True
     return False
@@ -130,10 +147,8 @@ def unary_result(op: str, operand: str) -> str:
     """Calcula el tipo resultante de una operación unaria o devuelve ERROR."""
     if operand == ERROR:
         return ERROR
-    if op == "-":
-        if operand in NUMERIC:
-            return operand
-        return ERROR
+    if op == "-" and operand in NUMERIC:
+        return operand
     return ERROR
 
 
@@ -144,347 +159,173 @@ def unary_result(op: str, operand: str) -> str:
 
 class SemanticAnalyzer:
     """
-    Recorre el AST con un método visit_<Tipo> por cada tipo de nodo
-    (visit_Funcion, visit_Declaracion, visit_Asignacion, visit_OpBinaria...).
-    Los métodos de sentencias no retornan nada; los de expresiones retornan
-    el tipo calculado: 'int', 'float', 'string', 'void' o ERROR.
-
-    Tipos de nodo que produce el parser de la Fase 2:
-      Programa, Funcion, Parametros, Parametro, Declaracion, Variable, Bloque,
-      If, While, For, Return, SentenciaExpresion, SentenciaVacia, Asignacion,
-      OpBinaria, OpUnaria, Llamada, Identificador, Entero, Flotante, Cadena.
+    Recorre el AST de ast_nodes.py con un método visit_<Clase> por cada tipo
+    de nodo. Los métodos de sentencias no retornan nada; los de expresiones
+    retornan el tipo calculado: 'int', 'float', 'string', 'void' o ERROR.
     """
 
     def __init__(self):
         self.table = SymbolTable()
         self.errors: List[SemanticError] = []
-        self.current_function: Optional[Symbol] = None   # para validar 'return'
+        self.current_function: Optional[Symbol] = None
         self._block_counter = 0
         # Función predefinida: imprimir(...) acepta cualquier cosa y es void.
         self.table.declare(Symbol("imprimir", "funcion", "void", "-", 0, variadic=True))
 
-    def error(self, message: str, node: ASTNode):
+    def error(self, message: str, node: Node):
         self.errors.append(SemanticError(message, node.line, node.column))
 
-    def analyze(self, ast: ASTNode) -> Tuple[SymbolTable, List[SemanticError]]:
+    def analyze(self, ast: Node) -> Tuple[SymbolTable, List[SemanticError]]:
         self.visit(ast)
         return self.table, self.errors
 
-    def visit(self, node: ASTNode):
+    def visit(self, node: Optional[Node]):
         if node is None:
             return None
-        method = getattr(self, f"visit_{node.kind}", None)
+        method_name = f"visit_{type(node).__name__}"
+        method = getattr(self, method_name, None)
         if method is None:
-            raise NotImplementedError(f"TODO: visit_{node.kind}")
+            raise NotImplementedError(f"TODO: {method_name}")
         return method(node)
-
-    def visit_children(self, node: ASTNode):
-        for child in getattr(node, "children", ()):
-            self.visit(child)
 
     def _next_block_scope(self, prefix: str = "bloque") -> str:
         self._block_counter += 1
         base = self.current_function.name if self.current_function else self.table.current_scope
         return f"{base}:{prefix}_{self._block_counter}"
 
-    @staticmethod
-    def _extract_name(node: ASTNode) -> str:
-        for attr in ("name", "value"):
-            val = getattr(node, attr, None)
-            if isinstance(val, str) and val:
-                return val
-        children = getattr(node, "children", ())
-        for child in children:
-            if getattr(child, "kind", None) == "Identificador":
-                return SemanticAnalyzer._extract_name(child)
-            val = getattr(child, "value", None) or getattr(child, "name", None)
-            if isinstance(val, str) and val:
-                return val
-        return ""
-
-    @staticmethod
-    def _extract_op(node: ASTNode) -> str:
-        for attr in ("op", "operator", "value"):
-            val = getattr(node, attr, None)
-            if isinstance(val, str) and val in (ARITHMETIC_OPS | RELATIONAL_OPS):
-                return val
-        children = getattr(node, "children", ())
-        for child in children:
-            val = getattr(child, "value", None) or getattr(child, "op", None)
-            if isinstance(val, str) and val in (ARITHMETIC_OPS | RELATIONAL_OPS):
-                return val
-        return ""
-
     # ---------- Programa y declaraciones ----------
 
-    def visit_Programa(self, node: ASTNode):
-        self.visit_children(node)
+    def visit_Program(self, node: Program):
+        for item in node.body:
+            self.visit(item)
 
-    def visit_Funcion(self, node: ASTNode):
-        """Registra la función antes del cuerpo, abre ámbito, carga parámetros y visita el bloque."""
-        children = getattr(node, "children", ())
-        func_name = self._extract_name(node)
-
-        # Extraer tipo de retorno, lista de nodos Parametro y bloque/cuerpo
-        return_type = getattr(node, "return_type", None) or getattr(node, "type", None)
-        param_nodes: List[ASTNode] = []
-        body_node: Optional[ASTNode] = None
-
-        for child in children:
-            kind = getattr(child, "kind", "")
-            if kind in ("Tipo", "TipoRetorno") and not return_type:
-                return_type = getattr(child, "value", None) or getattr(child, "name", None)
-            elif kind == "Parametros":
-                param_nodes = list(getattr(child, "children", ()))
-            elif kind == "Parametro":
-                param_nodes.append(child)
-            elif kind == "Bloque":
-                body_node = child
-
-        if not return_type:
-            return_type = "void"
-
-        param_types: List[str] = []
-        parsed_params: List[Tuple[str, str, ASTNode]] = []
-        for p_node in param_nodes:
-            p_type = getattr(p_node, "param_type", None) or getattr(p_node, "type", None)
-            p_children = getattr(p_node, "children", ())
-            if not p_type and p_children:
-                p_type = getattr(p_children[0], "value", None) or getattr(p_children[0], "name", None)
-            p_type = p_type or ERROR
-            p_name = self._extract_name(p_node)
-            param_types.append(p_type)
-            parsed_params.append((p_type, p_name, p_node))
-
+    def visit_FunctionDecl(self, node: FunctionDecl):
+        param_types = tuple(p.param_type for p in node.params)
         func_symbol = Symbol(
-            name=func_name,
+            name=node.name,
             category="funcion",
-            type=return_type,
+            type=node.return_type,
             scope=self.table.current_scope,
             line=node.line,
-            params=tuple(param_types),
+            params=param_types,
         )
         existing = self.table.declare(func_symbol)
         if existing is not None:
             self.error(
-                f"Redeclaración de la función '{func_name}' (ya declarada en línea {existing.line})",
+                f"Redeclaración de la función '{node.name}' (ya declarada en línea {existing.line})",
                 node,
             )
 
         prev_function = self.current_function
         self.current_function = func_symbol
-        self.table.open_scope(func_name or f"funcion_L{node.line}")
+        self.table.open_scope(node.name)
 
-        for p_type, p_name, p_node in parsed_params:
-            if p_type == "void":
-                self.error(f"El parámetro '{p_name}' no puede ser de tipo 'void'", p_node)
-            param_sym = Symbol(
-                name=p_name,
-                category="parametro",
-                type=p_type,
-                scope=self.table.current_scope,
-                line=p_node.line,
-            )
-            dup_param = self.table.declare(param_sym)
-            if dup_param is not None:
-                self.error(
-                    f"Parámetro duplicado '{p_name}' en la función '{func_name}'",
-                    p_node,
-                )
+        for param in node.params:
+            self.visit(param)
 
-        if body_node is not None:
-            for stmt in getattr(body_node, "children", ()):
-                self.visit(stmt)
-        else:
-            for child in children:
-                if getattr(child, "kind", "") not in ("Parametros", "Parametro", "Tipo", "TipoRetorno"):
-                    self.visit(child)
+        for stmt in node.body.stmts:
+            self.visit(stmt)
 
         self.table.close_scope()
         self.current_function = prev_function
 
-    def visit_Parametros(self, node: ASTNode):
-        self.visit_children(node)
-
-    def visit_Parametro(self, node: ASTNode):
-        p_type = getattr(node, "param_type", None) or getattr(node, "type", None)
-        p_children = getattr(node, "children", ())
-        if not p_type and p_children:
-            p_type = getattr(p_children[0], "value", None) or getattr(p_children[0], "name", None)
-        p_type = p_type or ERROR
-        p_name = self._extract_name(node)
-
-        if p_type == "void":
-            self.error(f"El parámetro '{p_name}' no puede ser de tipo 'void'", node)
-
+    def visit_Param(self, node: Param):
+        if node.param_type == "void":
+            self.error(f"El parámetro '{node.name}' no puede ser de tipo 'void'", node)
         sym = Symbol(
-            name=p_name,
+            name=node.name,
             category="parametro",
-            type=p_type,
+            type=node.param_type,
             scope=self.table.current_scope,
             line=node.line,
         )
         if self.table.declare(sym) is not None:
-            self.error(f"Parámetro duplicado '{p_name}'", node)
+            self.error(f"Parámetro duplicado '{node.name}'", node)
 
-    def visit_Declaracion(self, node: ASTNode):
-        """Declara una o más variables (ej. 'int a = 1, b;')."""
-        var_type = getattr(node, "var_type", None) or getattr(node, "type", None)
-        children = getattr(node, "children", ())
-
-        if not var_type and children:
-            first = children[0]
-            if getattr(first, "kind", "") in ("Tipo", "TipoDato"):
-                var_type = getattr(first, "value", None) or getattr(first, "name", None)
-                children = children[1:]
-
-        var_type = var_type or ERROR
-        if var_type == "void":
-            self.error("No se puede declarar una variable de tipo 'void'", node)
-
-        for child in children:
-            if getattr(child, "kind", "") == "Variable":
-                self._declare_variable_node(child, var_type)
-            else:
-                self.visit(child)
-
-    def _declare_variable_node(self, var_node: ASTNode, var_type: str):
-        name = self._extract_name(var_node)
-        init_expr: Optional[ASTNode] = getattr(var_node, "init", None)
-
-        if init_expr is None:
-            for child in getattr(var_node, "children", ()):
-                if getattr(child, "kind", "") != "Identificador":
-                    init_expr = child
-                    break
+    def visit_VarDecl(self, node: VarDecl):
+        if node.var_type == "void":
+            self.error(f"No se puede declarar la variable '{node.name}' de tipo 'void'", node)
 
         sym = Symbol(
-            name=name,
+            name=node.name,
             category="variable",
-            type=var_type,
+            type=node.var_type,
             scope=self.table.current_scope,
-            line=var_node.line,
+            line=node.line,
         )
         existing = self.table.declare(sym)
         if existing is not None:
             self.error(
-                f"Redeclaración de la variable '{name}' en el ámbito '{self.table.current_scope}'",
-                var_node,
+                f"Redeclaración de la variable '{node.name}' en el ámbito '{self.table.current_scope}'",
+                node,
             )
 
-        if init_expr is not None:
-            init_type = self.visit(init_expr)
+        if node.init is not None:
+            init_type = self.visit(node.init)
             if init_type == "void":
                 self.error(
-                    f"No se puede inicializar '{name}' con una expresión de tipo 'void'",
-                    init_expr,
+                    f"No se puede inicializar '{node.name}' con una expresión de tipo 'void'",
+                    node.init,
                 )
-            elif not assignable(var_type, init_type):
+            elif not assignable(node.var_type, init_type):
                 self.error(
-                    f"No se puede asignar un valor de tipo '{init_type}' a la variable '{name}' de tipo '{var_type}'",
-                    init_expr,
+                    f"No se puede asignar un valor de tipo '{init_type}' a '{node.name}' de tipo '{node.var_type}'",
+                    node.init,
                 )
-
-    def visit_Variable(self, node: ASTNode):
-        var_type = getattr(node, "var_type", None) or getattr(node, "type", None) or ERROR
-        self._declare_variable_node(node, var_type)
 
     # ---------- Sentencias y bloques ----------
 
-    def visit_Bloque(self, node: ASTNode):
+    def visit_Block(self, node: Block):
         self.table.open_scope(self._next_block_scope("bloque"))
-        self.visit_children(node)
+        for stmt in node.stmts:
+            self.visit(stmt)
         self.table.close_scope()
 
-    def check_condition(self, cond: ASTNode, keyword: str):
-        """Verifica que la condición de if/while/for sea numérica."""
-        children = getattr(cond, "children", ())
-        expr = children[0] if children else cond
-        t = self.visit(expr)
-        if t not in NUMERIC and t != ERROR:
+    def check_condition(self, cond: Optional[Node], keyword: str):
+        if cond is None:
+            return
+        t = self.visit(cond)
+        if t is not None and t not in NUMERIC and t != ERROR:
             self.error(
                 f"La condición del '{keyword}' debe ser numérica, se encontró '{t}'",
-                expr,
+                cond,
             )
 
-    def visit_If(self, node: ASTNode):
-        """If -> [Condicion, Entonces, SiNo?]"""
-        children = getattr(node, "children", ())
-        if children:
-            self.check_condition(children[0], "if")
-        for branch in children[1:]:
-            b_children = getattr(branch, "children", ())
-            self.visit(b_children[0] if b_children else branch)
+    def visit_If(self, node: If):
+        self.check_condition(node.cond, "if")
+        self.visit(node.then)
+        if node.otherwise is not None:
+            self.visit(node.otherwise)
 
-    def visit_While(self, node: ASTNode):
-        """While -> [Condicion, Cuerpo]"""
-        children = getattr(node, "children", ())
-        if len(children) >= 1:
-            self.check_condition(children[0], "while")
-        if len(children) >= 2:
-            c_children = getattr(children[1], "children", ())
-            self.visit(c_children[0] if c_children else children[1])
+    def visit_While(self, node: While):
+        self.check_condition(node.cond, "while")
+        self.visit(node.body)
 
-    def visit_For(self, node: ASTNode):
-        """For -> abre ámbito propio para inicialización y cuerpo."""
+    def visit_For(self, node: For):
         self.table.open_scope(self._next_block_scope("for"))
-        children = getattr(node, "children", ())
+        if isinstance(node.init, list):
+            for decl in node.init:
+                self.visit(decl)
+        elif node.init is not None:
+            self.visit(node.init)
 
-        # Soporta estructura posicional [Init, Cond, Step, Body] o atributos directos
-        init_node = getattr(node, "init", children[0] if len(children) > 0 else None)
-        cond_node = getattr(node, "cond", children[1] if len(children) > 1 else None)
-        step_node = getattr(node, "step", children[2] if len(children) > 2 else None)
-        body_node = getattr(node, "body", children[3] if len(children) > 3 else None)
+        self.check_condition(node.cond, "for")
 
-        if init_node is not None:
-            i_children = getattr(init_node, "children", ())
-            if getattr(init_node, "kind", "") == "Init" and i_children:
-                for item in i_children:
-                    self.visit(item)
-            elif getattr(init_node, "kind", "") != "SentenciaVacia":
-                self.visit(init_node)
+        if node.step is not None:
+            self.visit(node.step)
 
-        if cond_node is not None:
-            c_children = getattr(cond_node, "children", ())
-            if getattr(cond_node, "kind", "") == "Cond" and c_children:
-                self.check_condition(cond_node, "for")
-            elif getattr(cond_node, "kind", "") != "SentenciaVacia":
-                t = self.visit(cond_node)
-                if t is not None and t not in NUMERIC and t != ERROR:
-                    self.error(
-                        f"La condición del 'for' debe ser numérica, se encontró '{t}'",
-                        cond_node,
-                    )
-
-        if step_node is not None:
-            s_children = getattr(step_node, "children", ())
-            if getattr(step_node, "kind", "") == "Step" and s_children:
-                for item in s_children:
-                    self.visit(item)
-            elif getattr(step_node, "kind", "") != "SentenciaVacia":
-                self.visit(step_node)
-
-        if body_node is not None:
-            b_children = getattr(body_node, "children", ())
-            if getattr(body_node, "kind", "") == "Cuerpo" and b_children:
-                self.visit(b_children[0])
-            else:
-                self.visit(body_node)
-
+        self.visit(node.body)
         self.table.close_scope()
 
-    def visit_Return(self, node: ASTNode):
-        children = getattr(node, "children", ())
-        val_node = getattr(node, "value", children[0] if children else None)
-
+    def visit_Return(self, node: Return):
         if self.current_function is None:
             self.error("Sentencia 'return' fuera de una función", node)
-            if val_node is not None:
-                self.visit(val_node)
+            if node.value is not None:
+                self.visit(node.value)
             return
 
         expected = self.current_function.type
-        if val_node is None:
+        if node.value is None:
             if expected != "void":
                 self.error(
                     f"La función '{self.current_function.name}' de tipo '{expected}' debe retornar un valor",
@@ -492,167 +333,119 @@ class SemanticAnalyzer:
                 )
             return
 
-        actual = self.visit(val_node)
+        actual = self.visit(node.value)
         if expected == "void":
             if actual != ERROR:
                 self.error(
                     f"La función '{self.current_function.name}' es 'void' y no debe retornar un valor",
-                    val_node,
+                    node.value,
                 )
         elif not assignable(expected, actual):
             self.error(
                 f"Tipo de retorno incompatible en '{self.current_function.name}': se esperaba '{expected}' y se encontró '{actual}'",
-                val_node,
+                node.value,
             )
 
-    def visit_SentenciaExpresion(self, node: ASTNode):
-        children = getattr(node, "children", ())
-        expr = getattr(node, "expr", children[0] if children else None)
-        if expr is not None:
-            self.visit(expr)
-
-    def visit_SentenciaVacia(self, node: ASTNode):
-        return None
+    def visit_ExprStmt(self, node: ExprStmt):
+        self.visit(node.expr)
 
     # ---------- Expresiones ----------
 
-    def visit_Entero(self, node: ASTNode) -> str:
-        return "int"
+    def visit_Literal(self, node: Literal) -> str:
+        mapping = {"INT": "int", "FLOAT": "float", "STRING": "string"}
+        return mapping.get(node.kind, ERROR)
 
-    def visit_Flotante(self, node: ASTNode) -> str:
-        return "float"
-
-    def visit_Cadena(self, node: ASTNode) -> str:
-        return "string"
-
-    def visit_Identificador(self, node: ASTNode) -> str:
-        name = self._extract_name(node)
-        sym = self.table.lookup(name)
+    def visit_Identifier(self, node: Identifier) -> str:
+        sym = self.table.lookup(node.name)
         if sym is None:
-            self.error(f"Identificador '{name}' no declarado", node)
+            self.error(f"Identificador '{node.name}' no declarado", node)
             return ERROR
         if sym.category == "funcion":
-            self.error(f"'{name}' es una función y no puede usarse como variable", node)
+            self.error(f"'{node.name}' es una función y no puede usarse como variable", node)
             return ERROR
         return sym.type
 
-    def visit_Asignacion(self, node: ASTNode) -> str:
-        name = self._extract_name(node)
-        children = getattr(node, "children", ())
-        rhs = getattr(node, "value", None)
-
-        if rhs is None:
-            for child in children:
-                if getattr(child, "kind", "") != "Identificador":
-                    rhs = child
-                    break
-
-        sym = self.table.lookup(name)
-        rhs_type = self.visit(rhs) if rhs is not None else ERROR
+    def visit_Assign(self, node: Assign) -> str:
+        rhs_type = self.visit(node.value)
+        sym = self.table.lookup(node.name)
 
         if sym is None:
-            self.error(f"Variable '{name}' no declarada antes de asignarle valor", node)
+            self.error(f"Variable '{node.name}' no declarada antes de asignarle valor", node)
             return ERROR
-
         if sym.category == "funcion":
-            self.error(f"No se puede asignar un valor a la función '{name}'", node)
+            self.error(f"No se puede asignar un valor a la función '{node.name}'", node)
             return ERROR
-
         if rhs_type == "void":
-            self.error(f"No se puede asignar una expresión de tipo 'void' a '{name}'", rhs or node)
+            self.error(f"No se puede asignar una expresión de tipo 'void' a '{node.name}'", node.value)
             return ERROR
-
         if not assignable(sym.type, rhs_type):
             self.error(
-                f"No se puede asignar '{rhs_type}' a '{name}' de tipo '{sym.type}'",
-                rhs or node,
+                f"No se puede asignar '{rhs_type}' a '{node.name}' de tipo '{sym.type}'",
+                node.value,
             )
             return ERROR
-
         return sym.type
 
-    def visit_OpBinaria(self, node: ASTNode) -> str:
-        op = self._extract_op(node)
-        children = getattr(node, "children", ())
-        left_node = getattr(node, "left", children[0] if len(children) >= 1 else None)
-        right_node = getattr(node, "right", children[1] if len(children) >= 2 else None)
-
-        left_type = self.visit(left_node) if left_node is not None else ERROR
-        right_type = self.visit(right_node) if right_node is not None else ERROR
+    def visit_BinOp(self, node: BinOp) -> str:
+        left_type = self.visit(node.left)
+        right_type = self.visit(node.right)
 
         if left_type == "void" or right_type == "void":
-            self.error(f"No se puede usar una expresión 'void' con el operador '{op}'", node)
+            self.error(f"No se puede usar una expresión 'void' con el operador '{node.op}'", node)
             return ERROR
 
-        result = binary_result(op, left_type, right_type)
+        result = binary_result(node.op, left_type, right_type)
         if result == ERROR and left_type != ERROR and right_type != ERROR:
             self.error(
-                f"Operador '{op}' no válido entre tipos '{left_type}' y '{right_type}'",
+                f"Operador '{node.op}' no válido entre tipos '{left_type}' y '{right_type}'",
                 node,
             )
         return result
 
-    def visit_OpUnaria(self, node: ASTNode) -> str:
-        op = self._extract_op(node) or "-"
-        children = getattr(node, "children", ())
-        operand_node = getattr(node, "operand", children[0] if children else None)
-        operand_type = self.visit(operand_node) if operand_node is not None else ERROR
-
+    def visit_UnaryOp(self, node: UnaryOp) -> str:
+        operand_type = self.visit(node.operand)
         if operand_type == "void":
-            self.error(f"No se puede aplicar el operador unario '{op}' a una expresión 'void'", node)
+            self.error(f"No se puede aplicar el operador unario '{node.op}' a una expresión 'void'", node)
             return ERROR
 
-        result = unary_result(op, operand_type)
+        result = unary_result(node.op, operand_type)
         if result == ERROR and operand_type != ERROR:
             self.error(
-                f"Operador unario '{op}' no válido para el tipo '{operand_type}'",
+                f"Operador unario '{node.op}' no válido para el tipo '{operand_type}'",
                 node,
             )
         return result
 
-    def visit_Llamada(self, node: ASTNode) -> str:
-        func_name = self._extract_name(node)
-        children = getattr(node, "children", ())
-        arg_nodes = list(getattr(node, "args", ()))
-
-        if not arg_nodes:
-            for child in children:
-                kind = getattr(child, "kind", "")
-                if kind == "Argumentos":
-                    arg_nodes.extend(getattr(child, "children", ()))
-                elif kind != "Identificador":
-                    arg_nodes.append(child)
-
+    def visit_Call(self, node: Call) -> str:
         arg_types: List[str] = []
-        for arg in arg_nodes:
+        for arg in node.args:
             arg_t = self.visit(arg)
             if arg_t == "void":
-                self.error(f"El argumento de '{func_name}' no puede ser de tipo 'void'", arg)
+                self.error(f"El argumento de '{node.name}' no puede ser de tipo 'void'", arg)
             arg_types.append(arg_t)
 
-        sym = self.table.lookup(func_name)
+        sym = self.table.lookup(node.name)
         if sym is None:
-            self.error(f"Función '{func_name}' no declarada", node)
+            self.error(f"Función '{node.name}' no declarada", node)
             return ERROR
-
         if sym.category != "funcion":
-            self.error(f"'{func_name}' no es una función", node)
+            self.error(f"'{node.name}' no es una función", node)
             return ERROR
 
         if not sym.variadic:
             expected_params = sym.params
             if len(arg_types) != len(expected_params):
                 self.error(
-                    f"La función '{func_name}' espera {len(expected_params)} argumento(s), pero recibió {len(arg_types)}",
+                    f"La función '{node.name}' espera {len(expected_params)} argumento(s), pero recibió {len(arg_types)}",
                     node,
                 )
             else:
                 for idx, (exp_t, act_t, arg_n) in enumerate(
-                    zip(expected_params, arg_types, arg_nodes), start=1
+                    zip(expected_params, arg_types, node.args), start=1
                 ):
                     if not assignable(exp_t, act_t):
                         self.error(
-                            f"Argumento {idx} de '{func_name}': se esperaba '{exp_t}' y se recibió '{act_t}'",
+                            f"Argumento {idx} de '{node.name}': se esperaba '{exp_t}' y se recibió '{act_t}'",
                             arg_n,
                         )
 
