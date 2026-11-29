@@ -18,13 +18,16 @@ from syntax_parser import Parser
 
 
 def read_source(path: str) -> str:
-    """Lee el archivo fuente en UTF-8; termina el programa si no se puede abrir."""
+    """Lee el archivo fuente en UTF-8; termina el programa si no se puede leer."""
     try:
-        with open(path, encoding='utf-8') as f:
+        # 'utf-8-sig' descarta el BOM que agregan algunos editores de Windows.
+        with open(path, encoding='utf-8-sig') as f:
             return f.read()
     except OSError as exc:
         print(f"Error: no se pudo leer '{path}': {exc.strerror}")
-        sys.exit(1)
+    except UnicodeDecodeError:
+        print(f"Error: no se pudo leer '{path}': el archivo no está codificado en UTF-8")
+    sys.exit(1)
 
 
 def main() -> None:

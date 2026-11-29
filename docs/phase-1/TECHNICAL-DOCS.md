@@ -126,8 +126,9 @@ flowchart TD
 
 ### Integración con `main.py`
 
-`main.py` lee el archivo en UTF-8, ejecuta `Lexer(code).tokenize()` y recibe dos
-listas independientes. Las une, las ordena por (línea, columna) para imprimirlas
+`main.py` lee el archivo en UTF-8 (con o sin BOM). Si no puede abrirlo o no está
+en UTF-8, muestra un mensaje de error y termina con código 1, sin traceback.
+Luego ejecuta `Lexer(code).tokenize()` y recibe dos listas independientes. Las une, las ordena por (línea, columna) para imprimirlas
 en el orden en que aparecen en el código y muestra un resumen final. Fuerza la
 salida a UTF-8 para que la consola de Windows imprima `Línea` y `LÉXICO`.
 
