@@ -1,0 +1,12 @@
+// Caso con errores léxicos intencionales (el análisis debe continuar)
+int limite = $ 100;
+float tasa = 3.14;
+int valor = 12abc;
+string saludo = "hola sin cerrar;
+int x = 5 # 2;
+if (x != 1) {
+    x = x + @;
+}
+
+/* comentario que nunca se cierra
+int final = 1;

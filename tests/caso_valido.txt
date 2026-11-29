@@ -1,9 +1,7 @@
-/* Caso válido de la Fase 1
-   Usa todos los tipos de token: palabras reservadas, identificadores,
-   literales, operadores, delimitadores y comentarios. */
+/* Programa de prueba válido
+   Calcula factorial y suma de pares */
 
-// Declaraciones con y sin inicialización
-int limite = 100;
+int limite = 10;
 float tasa = 0.5, total;
 string mensaje = "Resultado: ";
 
@@ -15,16 +13,24 @@ int factorial(int n) {
     }
 }
 
+int sumaPares(int max) {
+    int suma = 0;
+    int i;
+    for (i = 0; i <= max; i = i + 1) {
+        if (i - (i / 2) * 2 == 0)
+            suma = suma + i;
+    }
+    return suma;
+}
+
 void main() {
-    int i = 0; // contador
-    while (i != limite) {
-        i = i + 1;
+    int x = factorial(5);    // 120
+    int y = sumaPares(limite);
+    total = (x + y) * tasa - -1;
+    while (x != 0) {
+        x = x - 1;
     }
-    for (i = 0; i >= 0; i = i - 1) {
-        total = (i + 2) * tasa / 4 - 1;
-    }
-    if (total == 3.5) {
-        imprimir("fin\n", total < 10, total > 1);
-    }
+    for (int k = 0; k < 3; k = k + 1) ;
+    imprimir(mensaje, total);
     return;
 }
