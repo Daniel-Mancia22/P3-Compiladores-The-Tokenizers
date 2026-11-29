@@ -52,6 +52,8 @@ class ParseError(Exception):
 # ==============================================================================
 LITERALS = {'INT_LITERAL': 'Entero', 'FLOAT_LITERAL': 'Flotante', 'STRING_LITERAL': 'Cadena'}
 TYPES = ('int', 'float', 'string', 'void')
+# Puntos de sincronización para el modo pánico.
+STATEMENT_START = TYPES + ('if', 'while', 'for', 'return')
 
 
 # ==============================================================================
@@ -118,17 +120,58 @@ class Parser:
         raise self.error(f"Se esperaba un identificador{detail} "
                          f"pero se encontró {self.describe(self.current)}")
 
+    # ------------------------ Recuperación de errores ------------------------
+    def synchronize(self, start: int):
+        """Modo pánico: descarta tokens hasta un punto seguro."""
+        if self.pos == start:
+            self.advance()  # siempre avanza, para no caer en un ciclo infinito
+        if self.tokens[start].value == 'for' and self.skip_header(start):
+            return
+        while not self.at_end() and not self.check('{', '}', *STATEMENT_START):
+            if self.tokens[self.pos - 1].value == ';':
+                return
+            self.advance()
+
+    def skip_header(self, start: int) -> bool:
+        """Salta el resto de un encabezado de 'for' con error."""
+        values = [tok.value for tok in self.tokens[start:self.pos]]
+        depth = values.count('(') - values.count(')')
+        if depth <= 0:
+            return False
+        while depth > 0 and not self.at_end() and not self.check('{', '}'):
+            if self.check('(', ')'):
+                depth += 1 if self.current.value == '(' else -1
+            self.advance()
+        return True
+
+    def recover(self, rule: Callable[[], ASTNode]) -> Optional[ASTNode]:
+        """Aplica una regla; si falla, guarda el error y sincroniza."""
+        start = self.pos
+        try:
+            return rule()
+        except ParseError as err:
+            self.errors.append(err)
+            self.synchronize(start)
+            return None
+
     # ------------------------------ Programa ------------------------------
     def parse(self) -> Tuple[ASTNode, List[ParseError]]:
         """programa -> (funcion | sentencia)*"""
         program = ASTNode('Programa', line=1, column=1)
-        while not self.at_end():
-            # 'tipo ID (' distingue una función de una declaración.
-            if self.check(*TYPES) and self.peek(2).value == '(':
-                program.children.append(self.function())
-            else:
-                program.children.append(self.statement())
+        try:
+            while not self.at_end():
+                node = self.recover(self.declaration_or_statement)
+                if node:
+                    program.children.append(node)
+        except RecursionError:
+            self.errors.append(self.error("Se encontró una estructura demasiado anidada"))
         return program, self.errors
+
+    def declaration_or_statement(self) -> ASTNode:
+        """'tipo ID (' distingue una función de una declaración."""
+        if self.check(*TYPES) and self.peek(2).value == '(':
+            return self.function()
+        return self.statement()
 
     # ------------------------------ Funciones ------------------------------
     def function(self) -> ASTNode:
@@ -179,6 +222,8 @@ class Parser:
             return self.return_statement()
         if self.check(';'):
             return self.empty_statement()
+        if self.check('else'):
+            raise self.error("'else' sin 'if' correspondiente")
         return self.expression_statement()
 
     def declaration(self) -> ASTNode:
@@ -206,7 +251,9 @@ class Parser:
         brace = self.expect('{', "para abrir el bloque")
         node = ASTNode('Bloque', line=brace.line, column=brace.column)
         while not self.check('}') and not self.at_end():
-            node.children.append(self.statement())
+            child = self.recover(self.statement)
+            if child:
+                node.children.append(child)
         self.expect('}', "para cerrar el bloque")
         return node
 
