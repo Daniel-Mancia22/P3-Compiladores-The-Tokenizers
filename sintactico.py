@@ -163,13 +163,22 @@ class Parser:
 
     # ----------------------------- Sentencias -----------------------------
     def statement(self) -> ASTNode:
-        """sentencia -> declaracion | bloque | if | sentencia_expresion"""
+        """sentencia -> declaracion | bloque | if | while | for | return
+                      | ';' | sentencia_expresion"""
         if self.check(*TYPES):
             return self.declaration()
         if self.check('{'):
             return self.block()
         if self.check('if'):
             return self.if_statement()
+        if self.check('while'):
+            return self.while_statement()
+        if self.check('for'):
+            return self.for_statement()
+        if self.check('return'):
+            return self.return_statement()
+        if self.check(';'):
+            return self.empty_statement()
         return self.expression_statement()
 
     def declaration(self) -> ASTNode:
@@ -207,17 +216,64 @@ class Parser:
         self.expect('(', "después de 'if'")
         cond = self.expression()
         self.expect(')', "al cerrar la condición del 'if'")
-        children = [ASTNode('Condicion', children=[cond], line=cond.line, column=cond.column),
-                    self.branch('Entonces')]
+        children = [self.wrap('Condicion', cond),
+                    self.wrap('Entonces', self.statement())]
         if self.check('else'):  # se asocia al if más cercano
             self.advance()
-            children.append(self.branch('SiNo'))
+            children.append(self.wrap('SiNo', self.statement()))
         return ASTNode('If', children=children, line=tok.line, column=tok.column)
 
-    def branch(self, kind: str) -> ASTNode:
-        """Envuelve la sentencia de una rama del if."""
-        body = self.statement()
-        return ASTNode(kind, children=[body], line=body.line, column=body.column)
+    @staticmethod
+    def wrap(kind: str, child: ASTNode) -> ASTNode:
+        """Nodo contenedor con la posición de su hijo."""
+        return ASTNode(kind, children=[child], line=child.line, column=child.column)
+
+    def while_statement(self) -> ASTNode:
+        """while -> 'while' '(' expresion ')' sentencia"""
+        tok = self.advance()
+        self.expect('(', "después de 'while'")
+        cond = self.expression()
+        self.expect(')', "al cerrar la condición del 'while'")
+        children = [self.wrap('Condicion', cond), self.statement()]
+        return ASTNode('While', children=children, line=tok.line, column=tok.column)
+
+    def for_statement(self) -> ASTNode:
+        """for -> 'for' '(' inicio expresion? ';' expresion? ')' sentencia"""
+        tok = self.advance()
+        self.expect('(', "después de 'for'")
+        children = self.for_init()
+        if not self.check(';'):
+            children.append(self.wrap('Condicion', self.expression()))
+        self.expect(';', "después de la condición del 'for'")
+        if not self.check(')'):
+            children.append(self.wrap('Paso', self.expression()))
+        self.expect(')', "al cerrar el 'for'")
+        children.append(self.statement())
+        return ASTNode('For', children=children, line=tok.line, column=tok.column)
+
+    def for_init(self) -> List[ASTNode]:
+        """inicio -> declaracion | expresion? ';'"""
+        if self.check(*TYPES):
+            return [self.wrap('Inicio', self.declaration())]
+        nodes = []
+        if not self.check(';'):
+            nodes.append(self.wrap('Inicio', self.expression()))
+        self.expect(';', "después del inicio del 'for'")
+        return nodes
+
+    def return_statement(self) -> ASTNode:
+        """return -> 'return' expresion? ';'"""
+        tok = self.advance()
+        node = ASTNode('Return', line=tok.line, column=tok.column)
+        if not self.check(';'):
+            node.children.append(self.expression())
+        self.expect(';', "después de 'return'")
+        return node
+
+    def empty_statement(self) -> ASTNode:
+        """vacia -> ';'"""
+        tok = self.advance()
+        return ASTNode('SentenciaVacia', line=tok.line, column=tok.column)
 
     def expression_statement(self) -> ASTNode:
         """sentencia_expresion -> expresion ';'"""
