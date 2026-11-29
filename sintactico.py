@@ -51,6 +51,7 @@ class ParseError(Exception):
 # 2. CONSTANTES DE LA GRAMÁTICA
 # ==============================================================================
 LITERALS = {'INT_LITERAL': 'Entero', 'FLOAT_LITERAL': 'Flotante', 'STRING_LITERAL': 'Cadena'}
+TYPES = ('int', 'float', 'string', 'void')
 
 
 # ==============================================================================
@@ -119,18 +120,86 @@ class Parser:
 
     # ------------------------------ Programa ------------------------------
     def parse(self) -> Tuple[ASTNode, List[ParseError]]:
-        """programa -> sentencia*"""
+        """programa -> (funcion | sentencia)*"""
         program = ASTNode('Programa', line=1, column=1)
         while not self.at_end():
-            program.children.append(self.statement())
+            # 'tipo ID (' distingue una función de una declaración.
+            if self.check(*TYPES) and self.peek(2).value == '(':
+                program.children.append(self.function())
+            else:
+                program.children.append(self.statement())
         return program, self.errors
+
+    # ------------------------------ Funciones ------------------------------
+    def function(self) -> ASTNode:
+        """funcion -> tipo ID '(' parametros ')' bloque"""
+        type_tok = self.advance()
+        name = self.expect_id("como nombre de la función")
+        self.expect('(', "después del nombre de la función")
+        params = self.parameters()
+        self.expect(')', "al cerrar los parámetros")
+        return ASTNode('Funcion', f"{type_tok.value} {name.value}", [params, self.block()],
+                       type_tok.line, type_tok.column)
+
+    def parameters(self) -> ASTNode:
+        """parametros -> (parametro (',' parametro)*)?"""
+        node = ASTNode('Parametros', line=self.current.line, column=self.current.column)
+        if not self.check(')'):
+            node.children.append(self.parameter())
+            while self.check(','):
+                self.advance()
+                node.children.append(self.parameter())
+        return node
+
+    def parameter(self) -> ASTNode:
+        """parametro -> tipo ID"""
+        if not self.check(*TYPES):
+            raise self.error("Se esperaba el tipo del parámetro "
+                             f"pero se encontró {self.describe(self.current)}")
+        type_tok = self.advance()
+        name = self.expect_id("como nombre del parámetro")
+        return ASTNode('Parametro', f"{type_tok.value} {name.value}",
+                       line=name.line, column=name.column)
 
     # ----------------------------- Sentencias -----------------------------
     def statement(self) -> ASTNode:
-        """sentencia -> if | sentencia_expresion"""
+        """sentencia -> declaracion | bloque | if | sentencia_expresion"""
+        if self.check(*TYPES):
+            return self.declaration()
+        if self.check('{'):
+            return self.block()
         if self.check('if'):
             return self.if_statement()
         return self.expression_statement()
+
+    def declaration(self) -> ASTNode:
+        """declaracion -> tipo variable (',' variable)* ';'"""
+        type_tok = self.advance()
+        variables = [self.variable()]
+        while self.check(','):
+            self.advance()
+            variables.append(self.variable())
+        self.expect(';', "al final de la declaración")
+        return ASTNode('Declaracion', type_tok.value, variables,
+                       type_tok.line, type_tok.column)
+
+    def variable(self) -> ASTNode:
+        """variable -> ID ('=' expresion)?"""
+        name = self.expect_id("en la declaración")
+        node = ASTNode('Variable', name.value, line=name.line, column=name.column)
+        if self.check('='):
+            self.advance()
+            node.children.append(self.expression())
+        return node
+
+    def block(self) -> ASTNode:
+        """bloque -> '{' sentencia* '}'"""
+        brace = self.expect('{', "para abrir el bloque")
+        node = ASTNode('Bloque', line=brace.line, column=brace.column)
+        while not self.check('}') and not self.at_end():
+            node.children.append(self.statement())
+        self.expect('}', "para cerrar el bloque")
+        return node
 
     def if_statement(self) -> ASTNode:
         """if -> 'if' '(' expresion ')' sentencia ('else' sentencia)?"""
