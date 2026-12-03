@@ -1,0 +1,11 @@
+// Error de ejecución: función int que termina sin return
+int signo(int n) {
+    if (n > 0) return 1;
+    if (n < 0) return -1;
+}
+
+void main() {
+    imprimir(signo(5));
+    imprimir(signo(-3));
+    imprimir(signo(0));                 // ningún return se ejecuta
+}

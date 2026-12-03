@@ -32,15 +32,14 @@ ver el [README principal](../../README.md).
 ## Cómo probar
 
 ```bash
-python main.py tests/caso_valido_completo.txt
+python main.py tests/caso_valido.txt
 python main.py tests/presentacion/error_sintactico.txt
 python main.py tests/presentacion/error_semantico.txt
 python -m unittest discover -s tests -v
 ```
 
-El caso válido no debe reportar errores de análisis (como usa `float`, MIPS muestra
-que no lo soporta); el caso con errores debe reportarlos todos en una sola
-ejecución sin detenerse.
+El caso válido no debe reportar errores y genera su `.asm`; el caso con errores
+debe reportarlos todos en una sola ejecución sin detenerse.
 
 ## Qué no subir al repositorio
 

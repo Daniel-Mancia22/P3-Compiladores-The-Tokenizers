@@ -1,0 +1,9 @@
+// Error de ejecución: el divisor llega a cero dentro de un ciclo
+void main() {
+    int divisor = 2;
+    while (divisor >= 0) {
+        imprimir("100 entre", divisor);
+        imprimir(100 / divisor);
+        divisor = divisor - 1;
+    }
+}

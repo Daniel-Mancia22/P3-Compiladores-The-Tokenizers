@@ -20,7 +20,7 @@ código intermedio y produce un archivo `.asm` para el simulador MARS 4.5.
 ### Compilar un programa
 
 ```bash
-python main.py tests/caso_valido_completo.txt
+python main.py tests/caso_valido.txt
 ```
 
 El programa recibe la ruta del archivo fuente e imprime los errores léxicos,
@@ -44,7 +44,7 @@ que opere con `float` o `string` muestra un mensaje y no genera el archivo.
 ### Ejecutar en MARS
 
 ```bash
-java -jar Mars4_5.jar nc programa.asm
+java -jar Mars4_5.jar nc tests/caso_valido.asm
 ```
 
 ### Pruebas automáticas
@@ -65,14 +65,21 @@ mips.py          Fase 4B: ensamblador MIPS32
 GRAMATICA.md     Gramática en EBNF, precedencia y estrategia de recuperación
 docs/            Enunciado y documentación técnica por fase; guía del equipo
 tests/
+  caso_valido.txt                Promedio de 3 notas con funciones
+  caso_valido.asm                Ensamblador generado para caso_valido.txt
+  caso_valido_salida.txt         Salida del compilador con --cuadruplos
+  caso_recursion.txt             Función recursiva (Fibonacci) en un ciclo for
+  caso_error_division.txt        División entre cero en ejecución
+  capturas/                      Capturas de MARS de los tres casos anteriores
   caso_valido_completo.txt       Programa completo sin errores
   caso_valido_expresiones.txt    Precedencia, asociatividad y paréntesis
   caso_valido_control.txt        Estructuras de control anidadas
   caso_valido_funciones.txt      Funciones, parámetros, llamadas y recursión
   caso_valido_semantico.txt      Ámbitos, tipos, recursión y ocultamiento
-  presentacion/                  Casos para la defensa, uno por tipo de error
+  presentacion/                  Casos para la defensa: éxito y cada tipo de error
   test_sintactico.py             Pruebas automáticas del parser
   test_semantico.py              Pruebas automáticas del semántico
+  test_generacion.py             Pruebas de la Fase 4 (usa MARS si está disponible)
 ```
 
 ## Resumen de las fases
@@ -236,17 +243,29 @@ Resultado: 10 error(es) encontrados
 
 ## Casos de prueba
 
-| Caso | Resultado esperado |
-|------|--------------------|
-| Los `tests/caso_valido_*.txt` | Sin errores de análisis; tabla de símbolos y código intermedio |
+| Caso | Salida esperada en MARS | Captura |
+|------|-------------------------|---------|
+| `tests/caso_valido.txt` | `Nota 1: 8`, `Nota 2: 9`, `Nota 3: 7`, `Promedio: 8`, `Estado: Aprobado` | `tests/capturas/caso_valido.png` |
+| `tests/caso_recursion.txt` | `Serie de Fibonacci:` y los pares `0 0` a `9 34` | `tests/capturas/caso_recursion.png` |
+| `tests/caso_error_division.txt` | `Antes de dividir` y `[ERROR DE EJECUCION] Division entre cero` | `tests/capturas/caso_error_division.png` |
+
+Los `tests/caso_valido_*.txt` son casos de las fases anteriores: no tienen errores
+de análisis, pero los que operan con `float` no generan `.asm`.
+
+`test_generacion.py` ejecuta MARS si hay Java y encuentra `Mars4_5.jar` en
+`../herramientas/` o en la ruta de la variable `MARS_JAR`; si no, omite esa prueba.
 
 ### Casos para la presentación (`tests/presentacion/`)
 
 | Archivo | Qué muestra |
 |---------|-------------|
+| `exito.txt` | Funciones, if/else, while, for y recursión; se ejecuta en MARS |
 | `error_lexico.txt` | 6 errores léxicos; el análisis llega al final del archivo |
 | `error_sintactico.txt` | 8 errores sintácticos (y 3 léxicos) en una sola corrida |
 | `error_semantico.txt` | Las verificaciones semánticas: 10 errores en una sola corrida |
+| `error_ejecucion_division.txt` | División entre cero en MARS |
+| `error_ejecucion_recursion.txt` | Recursión infinita (más de 1000 llamadas) en MARS |
+| `error_ejecucion_sin_return.txt` | Función `int` que termina sin `return` en MARS |
 
 > **Nota:** el parser está en `sintactico.py` y no en `parser.py` porque en
 > Python 3.8 y 3.9 existe un módulo estándar llamado `parser` que tiene
@@ -259,7 +278,7 @@ Resultado: 10 error(es) encontrados
 | 1 | Analizador léxico (`lexer.py`) | Completa |
 | 2 | Analizador sintáctico (`sintactico.py`) | Completa |
 | 3 | Analizador semántico (`semantico.py`) | Completa |
-| 4 | Código intermedio y MIPS (`intermedio.py`, `mips.py`) | Implementada; faltan sus casos de prueba |
+| 4 | Código intermedio y MIPS (`intermedio.py`, `mips.py`) | Implementada; falta su documentación |
 
 ## Documentación
 

@@ -7,6 +7,10 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Ensamblador generado (solo se versiona el del caso válido)
+*.asm
+!tests/caso_valido.asm
+
 # Entornos virtuales
 .venv/
 venv/
