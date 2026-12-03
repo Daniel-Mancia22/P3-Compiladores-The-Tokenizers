@@ -247,9 +247,9 @@ Dos protecciones evitan problemas típicos de la recuperación:
 
 `main.py` ejecuta primero el léxico (Fase 1) e imprime tokens y errores léxicos;
 luego pasa la lista de tokens válidos al parser e imprime los errores sintácticos.
-El AST se imprime solo si no hubo errores sintácticos, y el mensaje de
-compilación exitosa solo si tampoco hubo errores léxicos. Con cualquier error
-termina con código 1; sin errores, con 0.
+El AST se imprime solo si no hubo errores sintácticos. Después corre la
+[Fase 3](../phase-3/TECHNICAL-DOCS.md) y al final se imprime el resultado, con
+código 0 sin errores o 1 con errores.
 
 ## 8. Salida
 
@@ -264,7 +264,6 @@ Programa
         └── Llamada: factorial
             └── Entero: 5
 Errores sintácticos: 0
-Resultado: COMPILACIÓN EXITOSA
 ```
 
 Con errores no se imprime el AST:
@@ -340,8 +339,8 @@ python -m unittest discover -s tests -v
   además se reporta `'else' sin 'if' correspondiente`.
 - **Anidamiento extremo.** Miles de niveles se reportan como error en lugar de
   detener el programa con una excepción.
-- **Sin análisis semántico.** No se verifica que las variables estén declaradas,
-  que los tipos coincidan ni que las llamadas tengan los argumentos correctos.
+- **Solo sintaxis.** El parser no verifica declaraciones, tipos ni argumentos:
+  eso lo hace la [Fase 3](../phase-3/TECHNICAL-DOCS.md).
 - **Operadores no soportados.** No existen `&&`, `||`, `!`, `%` ni arreglos: sus
   caracteres se reportan como errores léxicos. Tampoco existe `++`; `i++` es un
   error sintáctico.

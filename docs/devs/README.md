@@ -13,6 +13,8 @@ ver el [README principal](../../README.md).
   implementado en el análisis léxico.
 - [Fase 2 – Enunciado](../phase-2/ASSIGNMENT.md) y
   [documentación técnica](../phase-2/TECHNICAL-DOCS.md): análisis sintáctico.
+- [Fase 3 – Enunciado](../phase-3/ASSIGNMENT.md) y
+  [documentación técnica](../phase-3/TECHNICAL-DOCS.md): análisis semántico.
 
 ## Stack
 
@@ -32,6 +34,7 @@ ver el [README principal](../../README.md).
 ```bash
 python main.py tests/caso_valido_completo.txt
 python main.py tests/presentacion/error_sintactico.txt
+python main.py tests/presentacion/error_semantico.txt
 python -m unittest discover -s tests -v
 ```
 

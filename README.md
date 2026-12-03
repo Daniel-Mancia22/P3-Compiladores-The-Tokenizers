@@ -2,7 +2,7 @@
 
 Compilador para un lenguaje tipo C, escrito en Python puro (sin PLY, ANTLR, Flex
 ni otras librerías de análisis). Recibe un archivo fuente y lo analiza por fases:
-hoy realiza el análisis léxico y el sintáctico.
+hoy realiza el análisis léxico, el sintáctico y el semántico.
 
 ## Integrantes
 
@@ -23,9 +23,10 @@ python main.py tests/caso_valido_completo.txt
 ```
 
 El programa recibe la ruta del archivo fuente, imprime los tokens y errores
-léxicos y después los errores sintácticos o, si no hay, el árbol de sintaxis
-abstracta. Ningún análisis se detiene ante el primer error. Termina con código 0
-si no hubo errores y 1 si los hubo.
+léxicos, después los errores sintácticos o, si no hay, el árbol de sintaxis
+abstracta, y al final los errores semánticos y la tabla de símbolos. Ningún
+análisis se detiene ante el primer error. Termina con código 0 si no hubo errores
+y 1 si los hubo.
 
 ### Pruebas automáticas
 
@@ -39,6 +40,7 @@ python -m unittest discover -s tests -v
 main.py          Punto de entrada: ejecuta las fases en orden
 lexer.py         Fase 1: analizador léxico
 sintactico.py    Fase 2: parser descendente recursivo + AST
+semantico.py     Fase 3: tabla de símbolos con ámbitos + verificación de tipos
 GRAMATICA.md     Gramática en EBNF, precedencia y estrategia de recuperación
 docs/            Enunciado y documentación técnica por fase; guía del equipo
 tests/
@@ -46,23 +48,27 @@ tests/
   caso_valido_expresiones.txt    Precedencia, asociatividad y paréntesis
   caso_valido_control.txt        Estructuras de control anidadas
   caso_valido_funciones.txt      Funciones, parámetros, llamadas y recursión
+  caso_valido_semantico.txt      Ámbitos, tipos, recursión y ocultamiento
   presentacion/                  Casos para la defensa, uno por tipo de error
   test_sintactico.py             Pruebas automáticas del parser
+  test_semantico.py              Pruebas automáticas del semántico
 ```
 
 ## Resumen de las fases
 
 ```
-código fuente ──[lexer]──> tokens ──[sintactico]──> AST
+código fuente ──[lexer]──> tokens ──[sintactico]──> AST ──[semantico]──> AST decorado + tabla de símbolos
 ```
 
 | Fase | Entrada | Salida | Errores que detecta |
 |------|---------|--------|---------------------|
 | 1. Léxico | Texto del programa | Lista de tokens | Carácter no reconocido, número mal formado, cadena o comentario sin cerrar |
 | 2. Sintáctico | Tokens | AST | Tokens faltantes o inesperados (recupera en modo pánico) |
+| 3. Semántico | AST | AST con tipos + tabla de símbolos | Variables/funciones no declaradas, redeclaraciones, tipos incompatibles, argumentos, return |
 
 El análisis sintáctico se ejecuta aunque haya errores léxicos, sobre los tokens
-válidos. La compilación solo se declara exitosa si no hubo ningún error.
+válidos. El semántico solo corre si las fases anteriores terminaron sin errores.
+La compilación solo se declara exitosa si no hubo ningún error.
 
 ## Fase 1: Análisis léxico
 
@@ -150,14 +156,66 @@ Programa
         └── Llamada: factorial
             └── Entero: 5
 Errores sintácticos: 0
-Resultado: COMPILACIÓN EXITOSA
+```
+
+## Fase 3: Análisis semántico
+
+`semantico.py` recorre el AST con un método `visit_<Tipo>` por cada tipo de
+nodo. Solo se ejecuta si no hubo errores léxicos ni sintácticos. Cada expresión
+queda anotada con su tipo (`node.type`).
+
+**Ámbitos.** La `SymbolTable` es una pila: global → función (parámetros y
+variables del cuerpo comparten ámbito) → cada bloque `{ }` y cada `for`. La
+búsqueda va del ámbito actual hacia afuera, así que una variable interna puede
+ocultar a una externa. Las funciones se registran antes de analizar su cuerpo
+para permitir recursión. `imprimir(...)` es predefinida, variádica y `void`.
+
+**Reglas de tipos.**
+
+| Operación                  | Resultado                                           |
+|----------------------------|-----------------------------------------------------|
+| `int op int` (`+ - * /`)   | `int`                                               |
+| `int op float`             | `float` (promoción)                                 |
+| `string + string`          | `string` (concatenación)                            |
+| relacionales / igualdad    | `int`; strings solo con `==` y `!=`                 |
+| `float x = 1;`             | válido (promoción)                                  |
+| `int x = 1.5;`             | error (pérdida de precisión)                        |
+
+**Verificaciones.** Las seis obligatorias: uso sin declarar, redeclaración en el
+mismo ámbito, asignación incompatible, operandos incompatibles, cantidad de
+argumentos y `return` según el tipo de la función. Además: condición no numérica,
+tipo de los argumentos y del `return`, `void` dentro de una expresión y confundir
+una variable con una función.
+
+**Errores en cascada.** Una expresión con error toma el tipo `error`, y las
+operaciones con `error` no reportan nada más: `(b + 1) * 2` con `b` sin
+declarar produce un solo mensaje.
+
+Fragmento de `python main.py tests/presentacion/error_semantico.txt`:
+
+```
+=== ANÁLISIS SEMÁNTICO ===
+[ERROR SEMÁNTICO] Variable 'cantidad' no declarada en Posición: [Línea 17, Col 22]
+[ERROR SEMÁNTICO] La función 'duplicar' espera 1 argumento(s) pero recibió 2 en Posición: [Línea 20, Col 5]
+...
+
+=== TABLA DE SÍMBOLOS ===
+Nombre   | Categoría | Tipo     | Ámbito   | Línea
+---------+-----------+----------+----------+-------
+contador | variable  | int      | global   | 1
+duplicar | funcion   | int(int) | global   | 5
+n        | parametro | int      | duplicar | 5
+...
+
+Errores semánticos: 10
+Resultado: 10 error(es) encontrados
 ```
 
 ## Casos de prueba
 
 | Caso | Resultado esperado |
 |------|--------------------|
-| Los 4 `tests/caso_valido_*.txt` | Sin errores, con AST |
+| Los `tests/caso_valido_*.txt` | Sin errores, con AST y tabla de símbolos |
 
 ### Casos para la presentación (`tests/presentacion/`)
 
@@ -165,7 +223,7 @@ Resultado: COMPILACIÓN EXITOSA
 |---------|-------------|
 | `error_lexico.txt` | 6 errores léxicos; el análisis llega al final del archivo |
 | `error_sintactico.txt` | 8 errores sintácticos (y 3 léxicos) en una sola corrida |
-| `error_semantico.txt` | Preparado para la Fase 3; hoy pasa sin errores |
+| `error_semantico.txt` | Las verificaciones semánticas: 10 errores en una sola corrida |
 
 > **Nota:** el parser está en `sintactico.py` y no en `parser.py` porque en
 > Python 3.8 y 3.9 existe un módulo estándar llamado `parser` que tiene
@@ -177,7 +235,7 @@ Resultado: COMPILACIÓN EXITOSA
 |------|-------------|--------|
 | 1 | Analizador léxico (`lexer.py`) | Completa |
 | 2 | Analizador sintáctico (`sintactico.py`) | Completa |
-| 3 | Analizador semántico | En desarrollo |
+| 3 | Analizador semántico (`semantico.py`) | Completa |
 | 4 | Código intermedio y MIPS | Pendiente |
 
 ## Documentación
@@ -186,6 +244,7 @@ Resultado: COMPILACIÓN EXITOSA
 |------|-----------|-----------------------|
 | 1 | [Fase 1](docs/phase-1/ASSIGNMENT.md) | [Léxico](docs/phase-1/TECHNICAL-DOCS.md) |
 | 2 | [Fase 2](docs/phase-2/ASSIGNMENT.md) | [Sintáctico](docs/phase-2/TECHNICAL-DOCS.md) |
+| 3 | [Fase 3](docs/phase-3/ASSIGNMENT.md) | [Semántico](docs/phase-3/TECHNICAL-DOCS.md) |
 
 ## Para desarrolladores
 
