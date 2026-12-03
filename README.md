@@ -1,123 +1,186 @@
-# P3 Compiladores – The Tokenizers
+# Proyecto Final de Compiladores
 
-Proyecto final de la asignatura de Compiladores: un compilador por fases escrito
-**exclusivamente en Python**, con implementación propia (sin generadores
-automáticos ni librerías de terceros como PLY, ANTLR, Flex, Bison o Lark).
+Compilador para un lenguaje tipo C, escrito en Python puro (sin PLY, ANTLR, Flex
+ni otras librerías de análisis). Recibe un archivo fuente y lo analiza por fases:
+hoy realiza el análisis léxico y el sintáctico.
 
-## Objetivos
+## Integrantes
 
-- **Fase 1 – Análisis léxico:** leer un archivo de código fuente, reconocer los
-  tokens del lenguaje y reportar errores léxicos con línea y columna exactas.
-- **Fase 2 – Análisis sintáctico:** verificar la gramática con un parser
-  descendente recursivo, construir un Árbol de Sintaxis Abstracta (AST) y
-  reportar errores sintácticos con recuperación en modo pánico.
+- Daniel Mancia — _carné pendiente_
+- Josue Tespan — _carné pendiente_
+- Milton Cuadra — _carné pendiente_
+
+## Manual de usuario
+
+### Requisitos
+
+- Python 3.8 o superior (no hay dependencias externas).
+
+### Compilar un programa
+
+```bash
+python main.py tests/caso_valido.txt
+```
+
+El programa recibe la ruta del archivo fuente, imprime los tokens y errores
+léxicos y después los errores sintácticos o, si no hay, el árbol de sintaxis
+abstracta. Ningún análisis se detiene ante el primer error.
+
+### Pruebas automáticas
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Estructura
+
+```
+main.py          Punto de entrada: ejecuta las fases en orden
+lexer.py         Fase 1: analizador léxico
+sintactico.py    Fase 2: parser descendente recursivo + AST
+GRAMATICA.md     Gramática en EBNF, precedencia y estrategia de recuperación
+docs/            Enunciado y documentación técnica por fase; guía del equipo
+tests/
+  caso_valido.txt                Programa completo sin errores
+  caso_valido_expresiones.txt    Precedencia, asociatividad y paréntesis
+  caso_valido_control.txt        Estructuras de control anidadas
+  caso_valido_funciones.txt      Funciones, parámetros, llamadas y recursión
+  caso_error.txt                 Errores sintácticos intencionales
+  caso_error_lexico.txt          Errores léxicos intencionales
+  fase3/caso_error_semantico.txt Caso preparado para la Fase 3
+  test_sintactico.py             Pruebas automáticas del parser
+```
+
+## Resumen de las fases
+
+```
+código fuente ──[lexer]──> tokens ──[sintactico]──> AST
+```
+
+| Fase | Entrada | Salida | Errores que detecta |
+|------|---------|--------|---------------------|
+| 1. Léxico | Texto del programa | Lista de tokens | Carácter no reconocido, número mal formado, cadena o comentario sin cerrar |
+| 2. Sintáctico | Tokens | AST | Tokens faltantes o inesperados (recupera en modo pánico) |
+
+El análisis sintáctico se ejecuta aunque haya errores léxicos, sobre los tokens
+válidos. La compilación solo se declara exitosa si no hubo ningún error.
+
+## Fase 1: Análisis léxico
+
+Lee un archivo de código fuente, reconoce los tokens del lenguaje y reporta los
+errores léxicos con su línea y columna.
+
+`lexer.py` es la plantilla oficial de la Fase 1 completada. Usa el módulo `re`:
+todos los patrones se combinan en una sola expresión regular con grupos
+etiquetados, en orden de prioridad, y `tokenize()` recorre las coincidencias
+actualizando línea y columna (también dentro de comentarios multilínea).
+
+| Categoría               | Tipo de token                                                    |
+|-------------------------|------------------------------------------------------------------|
+| Palabras reservadas     | `PR_INT PR_FLOAT PR_STRING PR_VOID PR_IF PR_ELSE PR_WHILE PR_FOR PR_RETURN` |
+| Identificadores         | `ID`                                                             |
+| Literales               | `INT_LITERAL FLOAT_LITERAL STRING_LITERAL`                       |
+| Operadores              | `OP_ARIT (+ - * /)`, `OP_REL (== != < > <= >=)`, `OP_ASSIGN (=)` |
+| Delimitadores           | `DELIM_LPAREN DELIM_RPAREN DELIM_LBRACE DELIM_RBRACE DELIM_COMMA DELIM_SEMICOLON` |
+| Ignorados               | espacios, tabulaciones, saltos de línea, `// ...`, `/* ... */`   |
+
+Errores léxicos detectados (el análisis continúa después de cada uno): carácter
+no reconocido, número mal formado, cadena sin cerrar y comentario multilínea sin
+cerrar.
+
+```
+[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 1, Col 1]
+[TOKEN] Tipo: ID| Lexema: 'limite'| Posición: [Línea 1, Col 5]
+[ERROR LÉXICO] Carácter no reconocido '$' en Posición: [Línea 1, Col 14]
+```
+
+Al final se imprime un resumen: `Tokens: N | Errores léxicos: M`.
+
+## Fase 2: Análisis sintáctico
+
+Verifica que el programa cumpla la gramática, construye el árbol y reporta los
+errores sintácticos.
+
+Parser **descendente recursivo** escrito a mano: cada regla de la gramática
+([`GRAMATICA.md`](GRAMATICA.md)) es un método de la clase `Parser`. Se usa así:
+`ast, errores = Parser(tokens).parse()`.
+
+Operadores, delimitadores y palabras reservadas se comparan por su lexema
+(`token.value`), por lo que el parser funciona aunque el lexer use otros nombres
+de tipo (por ejemplo `OP_EQ` en lugar de `OP_REL`). Identificadores y literales
+se comparan por tipo (`ID`, `INT_LITERAL`, `FLOAT_LITERAL`, `STRING_LITERAL`).
+Consume la lista de tokens del lexer y construye un **Árbol de Sintaxis Abstracta
+(AST)**, que se imprime cuando el programa es correcto y servirá de entrada para
+el análisis semántico. Cada nodo guarda su línea y columna.
+
+Construcciones soportadas: declaraciones de variables (múltiples y con
+inicialización), asignaciones, funciones con parámetros y tipo de retorno,
+llamadas a funciones, `if/else`, `while`, `for` (con partes opcionales),
+`return`, bloques, la sentencia vacía `;` y expresiones con precedencia correcta.
+Se admiten sentencias en el nivel global.
+
+La precedencia está codificada en la cadena de métodos, de la asignación a los
+primarios. Ante un error, se reporta con su posición y el parser se **recupera en
+modo pánico** (descarta tokens hasta `;`, `}`, `{` o el inicio de otra
+sentencia) para seguir encontrando errores en la misma ejecución.
+
+### Ejemplo de salida con errores
+
+Fragmento de `python main.py tests/caso_error.txt`:
+
+```
+[ERROR SINTÁCTICO] Se esperaba ';' al final de la declaración pero se encontró 'int' en Posición: [Línea 2, Col 10]
+[ERROR SINTÁCTICO] Se esperaba ')' al cerrar la expresión pero se encontró ';' en Posición: [Línea 4, Col 17]
+[ERROR SINTÁCTICO] Se esperaba el tipo del parámetro pero se encontró '{' en Posición: [Línea 5, Col 9]
+...
+Errores sintácticos: 8
+```
+
+### Ejemplo de AST
+
+Para `int x = factorial(5);`:
+
+```
+Análisis sintáctico completado sin errores.
+Programa
+└── Declaracion: int
+    └── Variable: x
+        └── Llamada: factorial
+            └── Entero: 5
+Errores sintácticos: 0
+Resultado: COMPILACIÓN EXITOSA
+```
+
+## Casos de prueba
+
+| Caso | Resultado esperado |
+|------|--------------------|
+| `tests/caso_valido.txt` y los 3 `caso_valido_*.txt` | Sin errores, con AST |
+| `tests/caso_error.txt` | 8 errores sintácticos (y 3 léxicos) en una sola corrida |
+| `tests/caso_error_lexico.txt` | 6 errores léxicos; el análisis llega al final del archivo |
+
+> **Nota:** el parser está en `sintactico.py` y no en `parser.py` porque en
+> Python 3.8 y 3.9 existe un módulo estándar llamado `parser` que tiene
+> prioridad y rompería el `import`.
 
 ## Estado del proyecto
 
 | Fase | Descripción | Estado |
 |------|-------------|--------|
-| 1 | Analizador léxico (`lexer.py`) | Completa ([documentación](docs/phase-1/TECHNICAL-DOCS.md)) |
-| 2 | Analizador sintáctico (`syntax_parser.py`, `ast_nodes.py`) | Completa ([documentación](docs/phase-2/TECHNICAL-DOCS.md)) |
+| 1 | Analizador léxico (`lexer.py`) | Completa |
+| 2 | Analizador sintáctico (`sintactico.py`) | Completa |
+| 3 | Analizador semántico | En desarrollo |
+| 4 | Código intermedio y MIPS | Pendiente |
 
-## Requisitos
+## Documentación
 
-- Python 3.8 o superior.
-- Sin dependencias externas (solo la biblioteca estándar).
-
-## Cómo ejecutar
-
-```bash
-python main.py <ruta_del_archivo_fuente>
-```
-
-Ejemplos:
-
-```bash
-python main.py tests/caso_valido.txt
-python main.py tests/caso_error.txt
-```
-```bash
-python -m unittest test_parser -v
-```
-
-Salida de ejemplo (Fase 1):
-
-```
-[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 2, Col 1]
-[TOKEN] Tipo: ID| Lexema: 'limite'| Posición: [Línea 2, Col 5]
-[TOKEN] Tipo: OP_ASSIGN| Lexema: '='| Posición: [Línea 2, Col 12]
-[ERROR LÉXICO] Carácter no reconocido '$' en Posición: [Línea 2, Col 14]
-[TOKEN] Tipo: INT_LITERAL| Lexema: '100'| Posición: [Línea 2, Col 16]
-```
-
-Al final del análisis léxico se muestra un resumen: `Tokens: N | Errores léxicos: M`.
-A continuación `main.py` ejecuta el análisis sintáctico: imprime los errores sintácticos con su posición y, si el programa no tiene errores de ningún tipo, muestra el AST con sangría.
-
-Salida de ejemplo (Fase 2):
-
-## Especificaciones técnicas
-
-- **Entrada:** ruta de un archivo de texto por línea de comandos (`sys.argv`).
-- **Tokens (Fase 1):** palabras reservadas, identificadores, literales (entero,
-  flotante, cadena), operadores (aritméticos, relacionales, asignación) y
-  delimitadores. Se ignoran espacios, tabulaciones, saltos de línea y
-  comentarios (`//` y `/* */`).
-- **Formato de salida léxica:**
-  `[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 1, Col 1]`
-- **Errores:** el programa nunca se detiene ante un error; lo reporta y continúa.
-- **Gramática (Fase 2):** parser descendente recursivo con precedencia de operadores, AST y recuperación de errores en modo pánico. La gramática completa está en la [documentación técnica de la Fase 2](docs/phase-2/TECHNICAL-DOCS.md).
-- **Formato de errores sintácticos:**
-  `[ERROR SINTÁCTICO] Se esperaba ';' pero se encontró 'int' en Posición: [Línea 3, Col 1]`
-
-## Estructura del repositorio
-
-## Estructura del repositorio
-
-```
-P3-Compiladores-The-Tokenizers/
-├── docs/
-│   ├── phase-1/
-│   │   ├── ASSIGNMENT.md      # Indicaciones del entregable
-│   │   └── TECHNICAL-DOCS.md  # Lo implementado en la Fase 1
-│   ├── phase-2/
-│   │   └── TECHNICAL-DOCS.md  # Lo implementado en la Fase 2
-│   └── devs/
-│       ├── README.md          # Guía para desarrolladores
-│       └── CONTRIBUTING.md    # Flujo de trabajo con Git y convenciones
-├── tests/
-│   ├── caso_valido.txt        # Programa sin errores
-│   ├── caso_error.txt         # Programa con errores léxicos intencionales
-│   └── fase2/
-│       └── caso_error_sintactico.txt  # Programa con errores sintácticos
-├── lexer.py                   # Analizador léxico (Fase 1)
-├── syntax_parser.py           # Analizador sintáctico (Fase 2)
-├── ast_nodes.py               # Nodos del AST (Fase 2)
-├── test_parser.py             # Pruebas automáticas de la Fase 2
-├── main.py                    # Punto de entrada
-├── .gitattributes
-├── .gitignore
-└── README.md
-```
-
-## Documentación de las fases
-
-- **Fase 1 – Análisis léxico**
-  - [Enunciado](docs/phase-1/ASSIGNMENT.md): indicaciones del entregable.
-  - [Documentación técnica](docs/phase-1/TECHNICAL-DOCS.md): requisitos,
-    tokens, diseño, errores, pruebas y decisiones.
-- **Fase 2 – Análisis sintáctico**
-  - [Documentación técnica](docs/phase-2/TECHNICAL-DOCS.md): gramática,
-    precedencia, nodos del AST, recuperación de errores, pruebas y decisiones.
-
-## Equipo
-
-| Integrante | Rama |
-|------------|------|
-| Daniel Mancia | `jmancia` |
-| Josue Tespan  | `jIsrael` |
-| Milton Cuadra | _(por completar)_ |
+| Fase | Enunciado | Documentación técnica |
+|------|-----------|-----------------------|
+| 1 | [Fase 1](docs/phase-1/ASSIGNMENT.md) | [Léxico](docs/phase-1/TECHNICAL-DOCS.md) |
+| 2 | [Fase 2](docs/phase-2/ASSIGNMENT.md) | [Sintáctico](docs/phase-2/TECHNICAL-DOCS.md) |
 
 ## Para desarrolladores
 
+Ramas personales: `jmancia` (Daniel), `jIsrael` (Josue) y `jMilton` (Milton).
 Consulta la [guía de desarrollo](docs/devs/README.md) y las
 [normas de contribución](docs/devs/CONTRIBUTING.md) antes de empezar a trabajar.

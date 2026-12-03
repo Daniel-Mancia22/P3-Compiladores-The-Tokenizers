@@ -11,6 +11,8 @@ ver el [README principal](../../README.md).
 - [Fase 1 – Enunciado](../phase-1/ASSIGNMENT.md): indicaciones del entregable.
 - [Fase 1 – Documentación técnica](../phase-1/TECHNICAL-DOCS.md): lo
   implementado en el análisis léxico.
+- [Fase 2 – Enunciado](../phase-2/ASSIGNMENT.md) y
+  [documentación técnica](../phase-2/TECHNICAL-DOCS.md): análisis sintáctico.
 
 ## Stack
 
@@ -30,6 +32,7 @@ ver el [README principal](../../README.md).
 ```bash
 python main.py tests/caso_valido.txt
 python main.py tests/caso_error.txt
+python -m unittest discover -s tests -v
 ```
 
 El caso válido no debe reportar errores; el caso con errores debe reportarlos

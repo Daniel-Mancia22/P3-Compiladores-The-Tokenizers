@@ -1,79 +1,63 @@
 # Fase 2 – Análisis sintáctico (documentación técnica)
 
 Documentación de lo implementado en la Fase 2: un analizador sintáctico (parser)
-descendente recursivo escrito a mano, que consume los tokens de la Fase 1,
-construye un Árbol de Sintaxis Abstracta (AST) y reporta errores sintácticos con
-recuperación en modo pánico. La visión general del proyecto está en el
-[README principal](../../README.md) y el análisis léxico en la
+descendente recursivo escrito a mano sobre la plantilla `sintactico.py`. Consume
+los tokens de la Fase 1, construye un Árbol de Sintaxis Abstracta (AST) y reporta
+errores sintácticos con recuperación en modo pánico. Ver también el
+[enunciado](ASSIGNMENT.md), la [gramática](../../GRAMATICA.md), el
+[README principal](../../README.md) y la
 [documentación de la Fase 1](../phase-1/TECHNICAL-DOCS.md).
 
 ## 1. Objetivo y alcance
 
-Verificar que la lista de tokens producida por `Lexer(code).tokenize()` cumpla la
-gramática del lenguaje, construir su AST y reportar **todos** los errores
-sintácticos encontrados (con línea y columna) sin detenerse en el primero.
+Verificar que la lista de tokens de `Lexer(code).tokenize()` cumpla la gramática
+del lenguaje, construir su AST y reportar **todos** los errores sintácticos
+encontrados (con línea y columna) sin detenerse en el primero.
 
 Alcance de esta fase: solo análisis sintáctico. La verificación de tipos y de
-declaración de variables corresponde a una fase posterior (análisis semántico).
+declaración de variables corresponde a la Fase 3.
 
 Archivos de la fase:
 
 | Archivo | Contenido |
 |---------|-----------|
-| `syntax_parser.py` | Clases `Parser` y `ParseError`; recuperación de errores |
-| `ast_nodes.py` | Nodos del AST (`@dataclass`) y la función `dump()` |
+| `sintactico.py` | `ASTNode`, `ParseError` y `Parser`; recuperación de errores |
 | `main.py` | Ejecuta léxico y sintáctico e imprime resultados |
-| `test_parser.py` | Pruebas automáticas con `unittest` |
-| `tests/fase2/caso_error_sintactico.txt` | Caso con errores sintácticos intencionales |
+| `GRAMATICA.md` | Gramática, precedencia y puntos de sincronización |
+| `tests/test_sintactico.py` | Pruebas automáticas con `unittest` |
+| `tests/caso_error.txt` | Caso con errores sintácticos intencionales |
 
-> El módulo se llama `syntax_parser.py` y no `parser.py` porque en Python 3.8 y
+> El módulo se llama `sintactico.py` y no `parser.py` porque en Python 3.8 y
 > 3.9 existe un módulo estándar con ese nombre.
 
-## 2. Gramática del lenguaje (EBNF)
+## 2. Requisitos y cumplimiento
 
-Los terminales son los tipos de token de la Fase 1 (`PR_INT`, `ID`,
-`INT_LITERAL`, `OP_REL`, etc.); aquí se escriben con su lexema por legibilidad.
+| Requisito | Dónde se cumple |
+|-----------|-----------------|
+| Solo Python, sin librerías de análisis | `sintactico.py` |
+| Descendente recursivo, un método por regla | clase `Parser` |
+| Reutiliza el lexer de la Fase 1 | `main.py` |
+| Lookahead máximo de 2 tokens | `peek()` |
+| Precedencia y asociatividad en la gramática | `assignment` … `primary` |
+| Declaraciones, asignaciones, expresiones | `declaration`, `assignment` |
+| `if`, `else`, `while`, `for`, bloques | `*_statement`, `block` |
+| Funciones, parámetros, llamadas, `return` | `function`, `parameters`, `call`, `return_statement` |
+| AST con línea y columna, impreso con sangría | `ASTNode.pretty` |
+| Mensajes "se esperaba / se encontró" | `expect`, `error` |
+| Modo pánico | `recover`, `synchronize` |
+| `GRAMATICA.md` y casos de prueba | raíz y `tests/` |
 
-```
-programa         → declaracion* EOF
+## 3. Gramática, precedencia y asociatividad
 
-declaracion      → tipo ID ( funcion_resto | var_resto )
-funcion_resto    → "(" parametros? ")" bloque
-parametros       → tipo ID ( "," tipo ID )*
-var_resto        → ( "=" expresion )? ( "," ID ( "=" expresion )? )* ";"
-tipo             → "int" | "float" | "string" | "void"
-
-bloque           → "{" sentencia* "}"
-sentencia        → tipo ID var_resto
-                 | sentencia_simple
-sentencia_simple → si | mientras | para | retorno | bloque | expr_stmt
-si               → "if" "(" expresion ")" sentencia_simple ( "else" sentencia_simple )?
-mientras         → "while" "(" expresion ")" sentencia_simple
-para             → "for" "(" ( tipo ID var_resto | expresion? ";" )
-                             expresion? ";" expresion? ")" sentencia_simple
-retorno          → "return" expresion? ";"
-expr_stmt        → expresion ";"
-
-expresion        → relacional ( "=" expresion )?          (la izquierda debe ser ID)
-relacional       → aditiva ( OP_REL aditiva )*
-aditiva          → multiplicativa ( ( "+" | "-" ) multiplicativa )*
-multiplicativa   → unaria ( ( "*" | "/" ) unaria )*
-unaria           → "-" unaria | llamada
-llamada          → primaria ( "(" argumentos? ")" )?       (solo si la primaria es ID)
-argumentos       → expresion ( "," expresion )*
-primaria         → INT_LITERAL | FLOAT_LITERAL | STRING_LITERAL | ID
-                 | "(" expresion ")"
-```
-
-## 3. Precedencia y asociatividad
-
-La precedencia está codificada en la estructura de la gramática: cada nivel se
-define en términos del nivel inmediatamente superior (más fuerte).
+La gramática completa en EBNF está en [`GRAMATICA.md`](../../GRAMATICA.md). La
+precedencia está codificada en su estructura: cada nivel se define en términos del
+nivel inmediatamente superior (más fuerte).
 
 | Nivel (de menor a mayor) | Operadores | Asociatividad |
 |--------------------------|------------|---------------|
 | Asignación | `=` | Derecha (`a = b = 1` → `a = (b = 1)`) |
-| Relacional | `==` `!=` `<` `>` `<=` `>=` | Izquierda |
+| Igualdad | `==` `!=` | Izquierda |
+| Relacional | `<` `>` `<=` `>=` | Izquierda |
 | Aditivo | `+` `-` | Izquierda |
 | Multiplicativo | `*` `/` | Izquierda |
 | Unario | `-` (prefijo) | Derecha |
@@ -81,12 +65,13 @@ define en términos del nivel inmediatamente superior (más fuerte).
 
 ```mermaid
 flowchart TD
-    E["expression<br/>asignación"] --> R["relational<br/>OP_REL"]
+    E["assignment<br/>="] --> Q["equality<br/>== !="]
+    Q --> R["relational<br/>&lt; &gt; &lt;= &gt;="]
     R --> A["additive<br/>+ -"]
     A --> M["multiplicative<br/>* /"]
     M --> U["unary<br/>- prefijo"]
-    U --> C["call<br/>f(args)"]
-    C --> P["primary<br/>literal, ID, ( expr )"]
+    U --> P["primary<br/>literal, ID, ( expr )"]
+    P --> C["call<br/>f(args)"]
     P -. paréntesis .-> E
 ```
 
@@ -96,36 +81,51 @@ alterar la precedencia: `(a + b) * 2` produce un árbol distinto de
 
 ## 4. Nodos del AST
 
-Todos los nodos son `@dataclass` que heredan de `Node`, el cual guarda `line` y
-`column` (posición donde aparece el nodo en el código). Los campos propios se
-reciben después de esos dos en el constructor.
+Todos son instancias de `ASTNode(kind, value, children, line, column)`; la línea
+y la columna son las del token de origen.
 
-| Nodo | Campos | Representa |
-|------|--------|------------|
-| `Program` | `body` | Lista de `VarDecl` y `FunctionDecl` globales |
-| `FunctionDecl` | `return_type`, `name`, `params`, `body` | Función; `body` es un `Block` |
-| `Param` | `param_type`, `name` | Parámetro de función |
-| `VarDecl` | `var_type`, `name`, `init` | Una variable (`init` es `None` si no se inicializa) |
-| `Block` | `stmts` | `{ ... }` |
-| `If` | `cond`, `then`, `otherwise` | `otherwise` es `None` sin `else` |
-| `While` | `cond`, `body` | Ciclo `while` |
-| `For` | `init`, `cond`, `step`, `body` | `init` puede ser lista de `VarDecl`, expresión o `None` |
-| `Return` | `value` | `None` en `return;` |
-| `ExprStmt` | `expr` | Expresión usada como sentencia |
-| `Assign` | `name`, `value` | Asignación |
-| `BinOp` | `op`, `left`, `right` | Operación binaria (aritmética o relacional) |
-| `UnaryOp` | `op`, `operand` | Negación `-x` |
-| `Call` | `name`, `args` | Llamada a función |
-| `Literal` | `kind`, `value` | `kind` es `INT`, `FLOAT` o `STRING` |
-| `Identifier` | `name` | Uso de una variable |
+| Nodo | `value` | Hijos |
+|------|---------|-------|
+| `Programa` | — | funciones y sentencias |
+| `Funcion` | `"tipo nombre"` | `Parametros`, `Bloque` |
+| `Parametros` | — | `Parametro` |
+| `Parametro` | `"tipo nombre"` | — |
+| `Declaracion` | tipo | `Variable` |
+| `Variable` | nombre | valor inicial (opcional) |
+| `Bloque` | — | sentencias |
+| `If` | — | `Condicion`, `Entonces`, `SiNo` (opcional) |
+| `While` | — | `Condicion`, cuerpo |
+| `For` | — | `Inicio`, `Condicion`, `Paso` (opcionales), cuerpo |
+| `Return` | — | expresión (opcional) |
+| `SentenciaExpresion` | — | expresión |
+| `SentenciaVacia` | — | — |
+| `Asignacion` | variable | expresión |
+| `OpBinaria` | operador | izquierda, derecha |
+| `OpUnaria` | `-` | operando |
+| `Llamada` | función | argumentos |
+| `Identificador`, `Entero`, `Flotante`, `Cadena` | lexema | — |
 
-`Assign` guarda `name` como texto y no como un nodo `Identifier`, porque el
-lado izquierdo de una asignación solo puede ser una variable.
+Estos nombres son los que esperan las plantillas de las fases 3 y 4.
 
-La función `dump(nodo)` recorre el árbol y lo devuelve como texto, un nodo por
-línea, con sangría según la profundidad.
+`Asignacion` guarda el nombre de la variable en `value` y no como un hijo
+`Identificador`, porque el lado izquierdo solo puede ser una variable.
+
+El método `pretty()` recorre el árbol y lo devuelve como texto, un nodo por línea,
+con sangría según la profundidad.
 
 ## 5. Diseño del parser
+
+```mermaid
+flowchart TD
+    P[parse] --> R[recover]
+    R --> D{¿tipo ID '(' ?}
+    D -- Sí --> F[function]
+    D -- No --> S[statement]
+    S --> E[expression]
+    F --> B[block]
+    B --> R
+    R -- ParseError --> Y[synchronize]
+```
 
 ### Utilidades básicas
 
@@ -134,170 +134,211 @@ agrega un token especial `EOF` al final para no salirse nunca de la lista.
 
 | Método | Función |
 |--------|---------|
-| `peek()` | Devuelve el token actual sin consumirlo |
+| `current` | Token actual, sin consumirlo |
+| `peek(k)` | Token que está `k` posiciones adelante |
+| `check(*lexemas)` | ¿El token actual es alguno de esos lexemas? No consume |
+| `at_end()` | ¿Se llegó a `EOF`? |
 | `advance()` | Devuelve el token actual y avanza (no pasa de `EOF`) |
-| `check(*tipos)` | ¿El token actual es de alguno de esos tipos? No consume |
-| `match(*tipos)` | Si coincide, consume y devuelve el token; si no, `None` |
-| `expect(tipo, descripción)` | Exige el token; si no está, lanza `ParseError` |
+| `expect(lexema, contexto)` | Exige el lexema; si no está, lanza `ParseError` |
+| `expect_id(contexto)` | Exige un identificador |
+| `error(mensaje, token)` | Crea un `ParseError` con la posición del token |
+| `describe(token)` | Texto del token para los mensajes (o `fin de archivo`) |
+
+`check` compara por lexema, así que operadores, delimitadores y palabras
+reservadas no dependen del nombre del tipo de token. Identificadores y literales
+se distinguen por tipo (`ID`, `INT_LITERAL`, `FLOAT_LITERAL`, `STRING_LITERAL`).
 
 ### Una función por regla
 
-Cada regla de la gramática es un método: `declaration`, `function_rest`,
-`var_decl_rest`, `block`, `statement`, `single_statement`, `if_stmt`,
-`while_stmt`, `for_stmt`, `return_stmt`, y un método por nivel de expresión
-(`expression`, `relational`, `additive`, `multiplicative`, `unary`, `call`,
-`primary`).
+Cada regla de la gramática es un método: `declaration_or_statement`, `function`,
+`parameters`, `parameter`, `statement`, `declaration`, `variable`, `block`,
+`if_statement`, `while_statement`, `for_statement`, `for_init`,
+`return_statement`, `empty_statement`, `expression_statement`, y un método por
+nivel de expresión (`expression`, `assignment`, `equality`, `relational`,
+`additive`, `multiplicative`, `unary`, `primary`, `call`).
 
-Los niveles binarios siguen todos la misma plantilla:
+Los cuatro niveles binarios comparten `left_associative`:
 
 ```
 nodo = siguiente_nivel()
 mientras el token actual sea un operador de este nivel:
     op = consumir operador
-    nodo = BinOp(op, nodo, siguiente_nivel())
+    nodo = OpBinaria(op, nodo, siguiente_nivel())
 devolver nodo
 ```
 
-El ciclo `while` es lo que produce la asociatividad a la izquierda:
-`10 - 4 - 3` se interpreta como `(10 - 4) - 3`.
+El ciclo es lo que produce la asociatividad a la izquierda: `10 - 4 - 3` se
+interpreta como `(10 - 4) - 3`.
 
-`+`, `-`, `*` y `/` comparten el tipo de token `OP_ARIT`, por lo que el parser
-distingue el operador por su lexema (`value`).
-
-### `statement()` devuelve una lista
-
-`int a = 1, b;` declara dos variables y genera dos nodos `VarDecl`. Por eso
-`statement()` y `declaration()` devuelven siempre una **lista** de nodos, que
-quien las llama incorpora con `extend`. En cambio `single_statement()` devuelve
-exactamente un nodo y se usa para el cuerpo de `if`, `while` y `for`.
+`assignment` es recursivo por la derecha: si ve `ID =`, consume ambos y se llama
+a sí mismo para el lado derecho.
 
 ### Detalles de las sentencias
 
 - `else` se une al `if` más cercano; `else if` funciona sin código especial
-  porque el `otherwise` es cualquier sentencia, incluido otro `If`.
+  porque el cuerpo del `else` es cualquier sentencia, incluido otro `if`.
 - Las tres partes del `for` son opcionales (`for (;;)`), y la primera puede ser
-  una declaración (`for (int i = 0; ...)`), caso en el que `var_decl_rest` ya
+  una declaración (`for (int i = 0; ...)`), caso en el que `declaration` ya
   consume su propio `;`.
+- `int a = 1, b;` genera un solo nodo `Declaracion` con dos hijos `Variable`.
 
 ## 6. Manejo de errores
 
-Un error sintáctico lanza `ParseError(mensaje, línea, columna)`. El mensaje tiene
-la forma `Se esperaba <algo> pero se encontró '<token>'` (o `fin de archivo`).
+Un error sintáctico lanza `ParseError(mensaje, línea, columna)` y se imprime así:
+
+```
+[ERROR SINTÁCTICO] Se esperaba ';' al final de la declaración pero se encontró 'int' en Posición: [Línea 2, Col 10]
+```
+
+Cuando falta un `;` o un `)`, la posición señalada es la que sigue al token
+anterior, es decir, donde debía escribirse.
 
 ### Recuperación en modo pánico
 
-El error se **atrapa** en dos puntos donde es posible reanudar: el ciclo de
-`parse()` (declaraciones) y el ciclo de `block()` (sentencias). Allí se guarda
-en `self.errors` y se llama a `recover()`, que descarta tokens hasta un punto
-seguro:
+El error se **atrapa** en `recover`, que se usa en los dos puntos donde es posible
+reanudar: el ciclo de `parse()` (nivel global) y el ciclo de `block()`. Allí se
+guarda en `self.errors` y `synchronize` descarta tokens hasta un punto seguro:
 
-- justo **después de un `;`**, o
+- justo **después de un `;`**,
+- justo **antes** de `{` o `}`,
 - justo **antes** de un token que inicia sentencia (`int`, `float`, `string`,
-  `void`, `if`, `while`, `for`, `return`) o de un `}`.
+  `void`, `if`, `while`, `for`, `return`), o
+- el fin del archivo.
 
 ```mermaid
 flowchart TD
     S(["Error sintáctico atrapado"]) --> G["Guardar en self.errors"]
-    G --> Y{"¿Token actual es punto seguro<br/>y estamos fuera de llaves?"}
-    Y -- "Sí" --> F["Fin de synchronize"]
-    Y -- "No" --> A["Consumir token"]
-    A --> T{"¿Qué token era?"}
-    T -- "{" --> D1["profundidad + 1"]
-    T -- "}" --> D2["profundidad - 1<br/>si llegó a 0: fin"]
-    T -- "; con profundidad 0" --> F
-    T -- "otro" --> Y
-    D1 --> Y
-    D2 --> Y
-    F --> P{"¿Se avanzó respecto<br/>al inicio de la sentencia?"}
-    P -- "No" --> X["Forzar avance de un token"]
-    P -- "Sí" --> R(["Continuar con la siguiente sentencia"])
-    X --> R
+    G --> A{"¿Se consumió algún token?"}
+    A -- "No" --> X["Avanzar un token"]
+    A -- "Sí" --> H
+    X --> H{"¿Falló el encabezado de un for?"}
+    H -- "Sí" --> K["Saltar hasta cerrar sus paréntesis<br/>(o hasta una llave)"]
+    K --> F(["Continuar con la siguiente sentencia"])
+    H -- "No" --> L{"¿Token actual es llave,<br/>inicio de sentencia o EOF?"}
+    L -- "Sí" --> F
+    L -- "No" --> M{"¿El anterior fue ';'?"}
+    M -- "Sí" --> F
+    M -- "No" --> N["Consumir token"]
+    N --> L
 ```
 
 Dos protecciones evitan problemas típicos de la recuperación:
 
-1. **Salto de bloques completos.** Si durante la descarga aparece un `{`, se
-   salta todo el bloque hasta su `}` correspondiente (contando la profundidad).
-   Sin esto, un error como `if (a > b {` haría que el `}` del `if` cerrara la
-   función por error y se generarían errores en cascada falsos.
-2. **Avance garantizado.** Si la recuperación no consumió ningún token (por
-   ejemplo, un `}` sobrante a nivel global), `recover()` fuerza el avance de
-   uno. Sin esto el parser fallaría indefinidamente en el mismo token.
+1. **Avance garantizado.** Si la regla falló sin consumir ningún token (por
+   ejemplo, un `}` sobrante a nivel global), `synchronize` avanza uno. Sin esto
+   el parser fallaría indefinidamente en el mismo token.
+2. **Encabezado del `for`.** Sus dos `;` no son puntos seguros: si el error está
+   en el encabezado, se salta completo (`skip_header`) para no generar errores en
+   cadena.
+
+### Tipos de error
+
+| Error | Ejemplo de mensaje |
+|-------|--------------------|
+| `;` faltante | `Se esperaba ';' al final de la declaración pero se encontró 'int'` |
+| `)` faltante | `Se esperaba ')' al cerrar la condición del 'if' pero se encontró '{'` |
+| Expresión incompleta | `Se esperaba una expresión pero se encontró ';'` |
+| Parámetro sin tipo | `Se esperaba el tipo del parámetro pero se encontró '{'` |
+| Asignación inválida | `Se esperaba una variable a la izquierda de '=' pero se encontró una expresión` |
+| Llave sin cerrar | `Se esperaba '}' para cerrar el bloque pero se encontró fin de archivo` |
+| `else` suelto | `'else' sin 'if' correspondiente` |
 
 ## 7. Integración con el analizador léxico
 
-`main.py` ejecuta primero el léxico (Fase 1) e imprime tokens y errores
-léxicos; luego pasa la lista de tokens válidos al parser, imprime los errores
-sintácticos y, **solo si no hubo errores de ningún tipo**, imprime el AST.
+`main.py` ejecuta primero el léxico (Fase 1) e imprime tokens y errores léxicos;
+luego pasa la lista de tokens válidos al parser e imprime los errores sintácticos.
+El AST se imprime solo si no hubo errores sintácticos, y el mensaje de
+compilación exitosa solo si tampoco hubo errores léxicos.
 
-Formato de un error sintáctico:
+## 8. Salida
+
+Programa válido (`int x = factorial(5);`), después de la salida léxica:
 
 ```
-[ERROR SINTÁCTICO] Se esperaba ';' pero se encontró 'int' en Posición: [Línea 3, Col 1]
+Análisis sintáctico completado sin errores.
+Programa
+└── Declaracion: int
+    └── Variable: x
+        └── Llamada: factorial
+            └── Entero: 5
+Errores sintácticos: 0
+Resultado: COMPILACIÓN EXITOSA
 ```
 
-## 8. Pruebas
+Con errores no se imprime el AST:
+
+```
+[ERROR SINTÁCTICO] Se esperaba ';' al final de la declaración pero se encontró 'int' en Posición: [Línea 1, Col 10]
+[ERROR SINTÁCTICO] Se esperaba ')' al cerrar la condición del 'if' pero se encontró '{' en Posición: [Línea 3, Col 10]
+[ERROR SINTÁCTICO] 'else' sin 'if' correspondiente en Posición: [Línea 4, Col 1]
+Errores sintácticos: 3
+```
+
+## 9. Pruebas
 
 ### Casos de prueba
 
-| Archivo | Resultado esperado |
-|---------|--------------------|
-| `tests/caso_valido.txt` | 129 tokens, 0 errores léxicos, 0 errores sintácticos, 6 declaraciones globales (4 variables y 2 funciones) y AST impreso |
-| `tests/fase2/caso_error_sintactico.txt` | 7 errores sintácticos, sin errores en cascada, AST no mostrado |
-| `tests/caso_error.txt` | 6 errores léxicos y 5 errores sintácticos derivados (ver sección 9) |
+| Archivo en `tests/` | Resultado esperado |
+|---------------------|--------------------|
+| `caso_valido.txt` | Programa completo: 0 errores, con AST |
+| `caso_valido_expresiones.txt` | Precedencia, asociatividad y paréntesis: 0 errores |
+| `caso_valido_control.txt` | Estructuras de control anidadas: 0 errores |
+| `caso_valido_funciones.txt` | Funciones, parámetros y llamadas: 0 errores |
+| `caso_error.txt` | 8 errores sintácticos en una ejecución (y 3 léxicos) |
 
-Errores esperados en `caso_error_sintactico.txt`:
+Errores sintácticos esperados en `caso_error.txt`:
 
 | Línea, Col | Error detectado |
 |------------|-----------------|
-| 3, 1 | Falta `;` (se encontró `int`) |
-| 4, 17 | Falta `)` al cerrar la expresión (se encontró `;`) |
-| 5, 9 | Falta el tipo del parámetro (se encontró `{`) |
-| 9, 15 | Falta `)` después de la condición del `if` (se encontró `{`) |
+| 2, 10 | Falta `;` al final de la declaración |
+| 4, 17 | Falta `)` al cerrar la expresión |
+| 5, 9 | Parámetro sin tipo (se encontró `{`) |
+| 9, 14 | Falta `)` en la condición del `if` |
 | 12, 9 | Falta una expresión (se encontró `;`) |
-| 13, 7 | El lado izquierdo de `=` debe ser una variable |
-| 17, 1 | Declaración inesperada (`}` sobrante) |
+| 13, 7 | El lado izquierdo de `=` no es una variable |
+| 17, 1 | Llave `}` sobrante |
+| 19, 1 | `else` sin `if` |
 
 ### Pruebas automáticas
 
-`test_parser.py` usa `unittest` (biblioteca estándar):
-
 ```bash
-python -m unittest test_parser -v
+python -m unittest discover -s tests -v
 ```
 
 | Prueba | Verifica |
 |--------|----------|
-| `test_programa_valido` | `caso_valido.txt` produce 0 errores y 6 declaraciones |
-| `test_precedencia` | En `x = a + b * c`, la suma es la raíz y el producto queda debajo |
-| `test_declaracion_multiple` | `float a = 1.5, b;` produce dos `VarDecl` |
+| `test_casos_de_referencia` | Los 4 casos válidos producen 0 errores |
+| `test_precedencia` | En `c = a + b * 4`, la suma es la raíz y el producto queda debajo |
+| `test_asignacion_asociativa_a_la_derecha` | `a = b = c = 0` anida hacia la derecha |
+| `test_declaracion_multiple` | `float a = 1.5, b;` produce dos `Variable` |
 | `test_falta_punto_y_coma` | Un `;` faltante genera 1 error en la posición correcta |
 | `test_recuperacion_continua` | Dos errores en líneas distintas se reportan ambos |
 | `test_asignacion_invalida` | `3 = a;` genera un error |
 | `test_llave_sin_cerrar` | Un bloque sin `}` reporta el error al llegar a fin de archivo |
+| `test_else_sin_if` | Mensaje propio para un `else` suelto |
+| `test_anidamiento_extremo` | 5000 paréntesis dan un error, no una excepción |
+| `test_archivo_caso_error` | `caso_error.txt` reporta las 8 líneas esperadas |
 
-## 9. Decisiones y limitaciones
+## 10. Decisiones y limitaciones
 
-- **Errores léxicos y sintácticos.** El lexer descarta los caracteres y
-  lexemas inválidos, por lo que el parser analiza una lista de tokens
-  incompleta. Esto puede producir errores sintácticos derivados de un error
-  léxico (por ejemplo, `int limite = $ 100;` se analiza como
-  `int limite = 100;`; en cambio `int valor = 12abc;` se analiza como
-  `int valor = ;` y genera un error sintáctico). Se decidió reportar ambos tipos
-  de error en lugar de omitir el análisis sintáctico cuando hay errores léxicos.
-- **Sin funciones anidadas.** Una función solo puede declararse a nivel global;
-  dentro de un bloque solo se admiten variables y sentencias.
-- **Cuerpos de `if`, `while` y `for`.** Deben ser una sentencia (normalmente un
-  bloque). No se permite una declaración de variable como cuerpo directo sin
-  llaves.
-- **Recuperación y bloques saltados.** Cuando la recuperación salta un bloque
-  completo, los errores que pudiera haber dentro de él no se reportan.
-- **Posición de `;` faltante.** El error se reporta en el token que aparece en
-  lugar del `;` esperado (por ejemplo, el `int` de la línea siguiente), no al
-  final de la línea anterior.
-- **Sin análisis semántico.** No se verifica que las variables estén
-  declaradas, que los tipos coincidan ni que las llamadas tengan los argumentos
-  correctos.
-- **Operadores no soportados.** El lenguaje no incluye `&&`, `||`, `!`, `%`,
-  incremento (`++`) ni arreglos; esos caracteres se reportan como errores
-  léxicos en la Fase 1.
+- **Errores léxicos y sintácticos.** El lexer descarta los lexemas inválidos, así
+  que el parser analiza una lista incompleta. Un error léxico puede producir
+  errores sintácticos derivados: `int limite = $ 100;` se analiza como
+  `int limite = 100;`, pero `int valor = 12abc;` queda como `int valor = ;` y
+  genera además un error sintáctico. Se reportan ambos.
+- **Sentencias globales.** Se aceptan en el nivel global (incluido `return`),
+  como exigen los casos de referencia.
+- **Sin funciones anidadas.** Una función solo puede declararse a nivel global.
+- **Cuerpos de `if`, `while` y `for`.** Son cualquier sentencia, incluida una
+  declaración sin llaves.
+- **Un error por sentencia.** Al sincronizar se descarta el resto de la
+  sentencia, así que un segundo error en ella no se reporta.
+- **Error derivado con `else`.** Si falta el `)` de un `if` que tiene `else`,
+  además se reporta `'else' sin 'if' correspondiente`.
+- **Anidamiento extremo.** Miles de niveles se reportan como error en lugar de
+  detener el programa con una excepción.
+- **Sin análisis semántico.** No se verifica que las variables estén declaradas,
+  que los tipos coincidan ni que las llamadas tengan los argumentos correctos.
+- **Operadores no soportados.** No existen `&&`, `||`, `!`, `%` ni arreglos: sus
+  caracteres se reportan como errores léxicos. Tampoco existe `++`; `i++` es un
+  error sintáctico.

@@ -1,6 +1,6 @@
 // Errores sintácticos intencionales (el análisis debe continuar)
 int a = 5          // falta ';'
-int b = 10;
+int b = 10; $ @ #   // errores léxicos
 float c = (a + b;  // falta ')'
 void f( {          // parámetros mal escritos
     int z = 1;
