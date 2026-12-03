@@ -78,6 +78,7 @@ class SymbolTable:
 ERROR = 'error'      # tipo de una expresión que ya generó un error (evita cascadas)
 NUMERIC = ('int', 'float')
 ARITHMETIC = ('+', '-', '*', '/')
+INT_MAX = 2147483647     # mayor int de 32 bits
 
 REDECLARED = {
     'variable': "Variable '{}' ya declarada",
@@ -143,7 +144,7 @@ class SemanticAnalyzer:
     def visit(self, node: ASTNode):
         method = getattr(self, f"visit_{node.kind}", None)
         if method is None:
-            raise NotImplementedError(f"TODO: visit_{node.kind}")
+            raise NotImplementedError(f"Falta el método visit_{node.kind}")
         result = method(node)
         if result is not None:      # solo las expresiones: se anota para la Fase 4
             node.type = result
@@ -331,6 +332,11 @@ class SemanticAnalyzer:
 
     # ---------- Literales ----------
     def visit_Entero(self, node):
+        digits = node.value.lstrip('0') or '0'
+        # La longitud va primero: int() falla con miles de dígitos.
+        if len(digits) > len(str(INT_MAX)) or int(digits) > INT_MAX:
+            self.error(f"El número {node.value} está fuera del rango de 'int'", node)
+            return ERROR
         return 'int'
 
     def visit_Flotante(self, node):

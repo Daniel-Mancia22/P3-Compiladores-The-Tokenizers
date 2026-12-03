@@ -123,13 +123,15 @@ Verificaciones adicionales implementadas:
 | Variable o parámetro `void` | `'x' no puede ser de tipo 'void'` |
 | `return` global | `'return' fuera de una función` |
 | Redeclarar `imprimir` en el global | `'imprimir' es una función predefinida` |
+| Entero mayor que `2147483647` | `El número 3000000000 está fuera del rango de 'int'` |
 
 ## 7. Integración con `main.py`
 
 Si hubo errores léxicos o sintácticos se imprime
 `Análisis semántico omitido: corrija primero los errores anteriores.` Si no,
-`run_semantic` imprime los errores, la tabla y su total; sin errores sigue la
-generación de código intermedio. El resultado final es
+`run_semantic` imprime los errores, la tabla, con `--ast` el árbol decorado
+(`OpBinaria: * [float]`) y su total; sin errores sigue la generación de código
+intermedio. El resultado final es
 `COMPILACIÓN EXITOSA` (código 0) o `N error(es) encontrados` (código 1).
 
 ## 8. Salida
@@ -166,6 +168,8 @@ python -m unittest discover -s tests -v
 | `test_parametro_redeclarado` | Parámetro y local comparten ámbito |
 | `test_tipo_de_argumento_y_de_retorno` | Los dos errores de tipo |
 | `test_tipo_anotado_en_expresiones` | `node.type` queda anotado |
+| `test_ast_decorado` | El árbol muestra los tipos solo tras el análisis |
+| `test_entero_fuera_de_rango` | Límite de `int`, ceros a la izquierda y miles de dígitos |
 | `test_expresion_demasiado_larga` | Un error, no una excepción |
 
 ## 10. Decisiones y limitaciones
@@ -174,6 +178,8 @@ python -m unittest discover -s tests -v
   termina sin `return` se detecta en ejecución (Fase 4).
 - **Sin advertencias.** No se avisa de variables sin usar ni de división entre
   cero constante.
+- **Menor `int`.** `-2147483648` se reporta fuera de rango, porque el literal sin
+  el signo ya lo está.
 - **Cuerpo sin llaves.** `if (x) int a = 1;` declara `a` en el ámbito actual.
 - **Valor inicial y ocultamiento.** En `int x = x;` dentro de una función, la `x`
   de la derecha es la externa, si existe.

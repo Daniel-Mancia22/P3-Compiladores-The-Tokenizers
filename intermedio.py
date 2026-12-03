@@ -166,7 +166,7 @@ class IntermediateCodeGenerator:
     def statement(self, node: ASTNode):
         method = getattr(self, f"stmt_{node.kind}", None)
         if method is None:
-            raise NotImplementedError(f"TODO: stmt_{node.kind}")
+            raise NotImplementedError(f"Falta el método stmt_{node.kind}")
         method(node)
 
     def stmt_Declaracion(self, node: ASTNode):

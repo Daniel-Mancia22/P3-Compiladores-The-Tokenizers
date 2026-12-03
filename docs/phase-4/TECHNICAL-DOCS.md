@@ -125,6 +125,7 @@ python -m unittest discover -s tests -v
 |--------------------------------|----------|
 | `test_codigo_intermedio` | Primeras instrucciones de `caso_valido.txt` |
 | `test_ensamblador_entregado_al_dia` | `caso_valido.asm` coincide con el generado |
+| `test_ceros_a_la_izquierda` | `010` se carga como 10, no como octal |
 | `test_float_no_soportado` | `float` da `MipsError` |
 | `test_salidas` | Salida en MARS de los siete casos ejecutables |
 
@@ -139,7 +140,8 @@ volver a generar `tests/caso_valido.asm`.
   en memoria, como pide el enunciado.
 - **Desbordamiento aritmético.** `add` y `sub` detienen el programa en MARS con
   `arithmetic overflow`; `mul` recorta el resultado a 32 bits.
-- **Constantes mayores que `int`.** No se avisa: `3000000000` se recorta a 32 bits.
+- **Constantes mayores que `int`.** No llegan a MIPS: la Fase 3 las reporta como
+  error.
 - **Nombres `x` y `x_ret`.** Si existen ambas funciones, MARS rechaza el `.asm`
   porque la etiqueta del epílogo de `x` se repite.
 - **`main` con parámetros.** Se llama sin argumentos, así que no reciben un valor

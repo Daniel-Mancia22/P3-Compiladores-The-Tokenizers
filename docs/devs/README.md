@@ -15,6 +15,8 @@ ver el [README principal](../../README.md).
   [documentación técnica](../phase-2/TECHNICAL-DOCS.md): análisis sintáctico.
 - [Fase 3 – Enunciado](../phase-3/ASSIGNMENT.md) y
   [documentación técnica](../phase-3/TECHNICAL-DOCS.md): análisis semántico.
+- [Fase 4 – Enunciado](../phase-4/ASSIGNMENT.md) y
+  [documentación técnica](../phase-4/TECHNICAL-DOCS.md): código intermedio y MIPS.
 
 ## Stack
 

@@ -93,6 +93,18 @@ class TestReglas(unittest.TestCase):
         suma = program.children[0].children[0].children[0]
         self.assertEqual((suma.type, suma.children[0].type), ('float', 'int'))
 
+    def test_ast_decorado(self):
+        tokens, _ = Lexer("float r = 2 + 1.5;").tokenize()
+        program, _ = Parser(tokens).parse()
+        self.assertNotIn('[', program.pretty())
+        SemanticAnalyzer().analyze(program)
+        self.assertIn('OpBinaria: + [float]', program.pretty())
+
+    def test_entero_fuera_de_rango(self):
+        self.assert_errors("int a = 2147483647; int b = 0000000001;", 0)
+        self.assert_errors("int a = 2147483648;", 1)
+        self.assert_errors("int a = " + "9" * 5000 + ";", 1)
+
     def test_expresion_demasiado_larga(self):
         self.assert_errors("int x = " + "+".join(["1"] * 6000) + ";", 1)
 

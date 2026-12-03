@@ -79,6 +79,11 @@ class TestGeneracion(unittest.TestCase):
         _, assembly = compile_code(read('caso_valido.txt'))
         self.assertEqual(assembly, read('caso_valido.asm'))
 
+    def test_ceros_a_la_izquierda(self):
+        _, assembly = compile_code("int a = 010; int b = 000;")
+        self.assertIn('li $t0, 10\n', assembly)
+        self.assertIn('li $t0, 0\n', assembly)
+
     def test_float_no_soportado(self):
         with self.assertRaises(MipsError):
             compile_code("float x = 1.5 + 1.0;")

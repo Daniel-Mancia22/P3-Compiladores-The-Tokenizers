@@ -14,7 +14,7 @@ Decisiones de diseño (ver el enunciado):
     temporales en el registro de activación, direccionados desde $fp.
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from intermedio import Quad
 
@@ -57,7 +57,6 @@ class MipsGenerator:
         self.func = ''                          # función actual ('' = código global)
         self.slots: Dict[str, int] = {}         # nombre -> desplazamiento desde $fp
         self.pending: List[str] = []            # tipos de los 'param' pendientes
-        self.counter = 0
 
     @staticmethod
     def is_temp(name: str) -> bool:
@@ -68,10 +67,6 @@ class MipsGenerator:
 
     def label(self, name: str):
         self.text.append(f"{name}:")
-
-    def unique(self, prefix: str) -> str:
-        self.counter += 1
-        return f"{prefix}{self.counter}"
 
     # ---------- tipos y ubicaciones ----------
     def type_of(self, op: str) -> str:
@@ -104,7 +99,8 @@ class MipsGenerator:
         if op[0] == '"':
             self.emit(f"la {reg}, {self.string_label(op)}")
         elif op[0].isdigit():
-            self.emit(f"li {reg}, {op}")
+            # Sin ceros a la izquierda: MARS leería '010' como octal.
+            self.emit(f"li {reg}, {op.lstrip('0') or '0'}")
         else:
             self.emit(f"lw {reg}, {self.address(op)}")
 
@@ -264,7 +260,7 @@ class MipsGenerator:
             self.load_word(q.arg1, "$t0")
             self.emit(f"beq $t0, $zero, {q.result}")
         else:
-            raise NotImplementedError(f"TODO: traducir '{op}'")
+            raise NotImplementedError(f"Operación sin traducir: '{op}'")
 
     def require_int(self, operand: str, what: str):
         type_ = self.type_of(operand)

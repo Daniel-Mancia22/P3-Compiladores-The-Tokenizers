@@ -83,7 +83,7 @@ def print_ast(program) -> None:
         print("Error: el árbol es demasiado profundo para imprimirlo")
 
 
-def run_semantic(program) -> int:
+def run_semantic(program, show_ast: bool) -> int:
     """Imprime errores y tabla de símbolos; retorna cuántos errores hubo."""
     table, errors = SemanticAnalyzer().analyze(program)
     for err in errors:
@@ -93,6 +93,9 @@ def run_semantic(program) -> int:
         print("Análisis semántico completado sin errores.")
     print("\n=== TABLA DE SÍMBOLOS ===")
     print(format_table(table))
+    if show_ast:
+        print("\n=== AST DECORADO ===")
+        print_ast(program)
     print(f"\nErrores semánticos: {len(errors)}")
     return len(errors)
 
@@ -167,7 +170,7 @@ def main() -> int:
     if errors:
         print("Análisis semántico omitido: corrija primero los errores anteriores.")
     else:
-        errors = run_semantic(program)
+        errors = run_semantic(program, '--ast' in options)
     if not errors:
         generated = run_intermediate(program, '--cuadruplos' in options)
         errors = run_mips(*generated, path, '--asm' in options) if generated else 1

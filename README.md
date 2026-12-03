@@ -33,7 +33,7 @@ Opciones (se pueden combinar):
 | Opción          | Qué imprime además                      |
 |-----------------|-----------------------------------------|
 | `--tokens`      | La lista de tokens (Fase 1)             |
-| `--ast`         | El árbol de sintaxis abstracta (Fase 2) |
+| `--ast`         | El AST (Fase 2) y el AST decorado con tipos (Fase 3) |
 | `--cuadruplos`  | La tabla de cuádruplos (Fase 4, parte A) |
 | `--asm`         | El ensamblador MIPS (Fase 4, parte B)   |
 
@@ -205,7 +205,20 @@ Errores sintácticos: 0
 
 `semantico.py` recorre el AST con un método `visit_<Tipo>` por cada tipo de
 nodo. Solo se ejecuta si no hubo errores léxicos ni sintácticos. Cada expresión
-queda anotada con su tipo (`node.type`).
+queda anotada con su tipo (`node.type`). Con `--ast` se imprime el árbol
+decorado después de la tabla de símbolos:
+
+```
+=== AST DECORADO ===
+Programa
+└── Declaracion: float
+    └── Variable: r
+        └── OpBinaria: + [float]
+            ├── Entero: 2 [int]
+            └── Flotante: 1.5 [float]
+```
+
+Corresponde al programa `float r = 2 + 1.5;`.
 
 **Ámbitos.** La `SymbolTable` es una pila: global → función (parámetros y
 variables del cuerpo comparten ámbito) → cada bloque `{ }` y cada `for`. La
@@ -227,8 +240,8 @@ para permitir recursión. `imprimir(...)` es predefinida, variádica y `void`.
 **Verificaciones.** Las seis obligatorias: uso sin declarar, redeclaración en el
 mismo ámbito, asignación incompatible, operandos incompatibles, cantidad de
 argumentos y `return` según el tipo de la función. Además: condición no numérica,
-tipo de los argumentos y del `return`, `void` dentro de una expresión y confundir
-una variable con una función.
+tipo de los argumentos y del `return`, `void` dentro de una expresión, confundir
+una variable con una función y un entero fuera del rango de `int`.
 
 **Errores en cascada.** Una expresión con error toma el tipo `error`, y las
 operaciones con `error` no reportan nada más: `(b + 1) * 2` con `b` sin
