@@ -43,9 +43,18 @@ que opere con `float` o `string` muestra un mensaje y no genera el archivo.
 
 ### Ejecutar en MARS
 
+Desde consola, con `Mars4_5.jar` en la carpeta actual (o indicando su ruta):
+
 ```bash
 java -jar Mars4_5.jar nc tests/caso_valido.asm
 ```
+
+`nc` evita que MARS imprima su aviso de copyright, así solo se ve la salida del
+programa.
+
+Desde la interfaz gráfica: abrir `Mars4_5.jar`, *File > Open* el archivo `.asm`,
+presionar *Assemble* (F3) y luego *Run* (F5). La salida aparece en la pestaña
+*Run I/O*.
 
 ### Pruebas automáticas
 
@@ -86,6 +95,7 @@ tests/
 
 ```
 código fuente ──[lexer]──> tokens ──[sintactico]──> AST ──[semantico]──> AST decorado + tabla de símbolos
+              ──[intermedio]──> cuádruplos ──[mips]──> programa.asm ──> MARS
 ```
 
 | Fase | Entrada | Salida | Errores que detecta |
@@ -93,9 +103,12 @@ código fuente ──[lexer]──> tokens ──[sintactico]──> AST ──[
 | 1. Léxico | Texto del programa | Lista de tokens | Carácter no reconocido, número mal formado, cadena o comentario sin cerrar |
 | 2. Sintáctico | Tokens | AST | Tokens faltantes o inesperados (recupera en modo pánico) |
 | 3. Semántico | AST | AST con tipos + tabla de símbolos | Variables/funciones no declaradas, redeclaraciones, tipos incompatibles, argumentos, return |
+| 4A. Intermedio | AST decorado | Cuádruplos (tres direcciones) | — |
+| 4B. MIPS | Cuádruplos | Archivo `.asm` | División entre cero, recursión infinita y función sin return (en ejecución) |
 
 El análisis sintáctico se ejecuta aunque haya errores léxicos, sobre los tokens
-válidos. El semántico solo corre si las fases anteriores terminaron sin errores.
+válidos. El semántico y la generación de código solo corren si las fases
+anteriores terminaron sin errores.
 La compilación solo se declara exitosa si no hubo ningún error.
 
 ## Fase 1: Análisis léxico
@@ -241,6 +254,151 @@ Errores semánticos: 10
 Resultado: 10 error(es) encontrados
 ```
 
+## Fase 4, parte A: Código intermedio
+
+`intermedio.py` recorre el AST decorado y genera código de tres direcciones,
+guardado como cuádruplos `(op, arg1, arg2, resultado)`. Usa el tipo que calculó
+la Fase 3 (`node.type`) para insertar las conversiones `itof`. Las variables que
+ocultan a otra con el mismo nombre se renombran (`limite` -> `limite.1`).
+
+El programa generado tiene primero el código global, luego `call main, 0` (si
+existe `main`) y `halt`, y al final cada función en el orden en que se declaró.
+
+### Conjunto de instrucciones
+
+| Cuádruplo | Tres direcciones | Significado |
+|-----------|------------------|-------------|
+| `(=, a, -, x)` | `x = a` | Copia / asignación |
+| `(op, a, b, t)` con `+ - * /` | `t = a op b` | Operación aritmética |
+| `(op, a, b, t)` con `< > <= >= == !=` | `t = a op b` | Comparación (1 verdadero, 0 falso) |
+| `(neg, a, -, t)` | `t = -a` | Menos unario |
+| `(itof, a, -, t)` | `t = (float) a` | Conversión implícita int -> float |
+| `(label, -, -, L)` | `L:` | Etiqueta |
+| `(goto, -, -, L)` | `goto L` | Salto incondicional |
+| `(if_false, a, -, L)` | `if_false a goto L` | Salta a L si a vale 0 |
+| `(param, a, -, -)` | `param a` | Pasa un argumento |
+| `(call, f, n, t)` | `t = call f, n` | Llama a f con n argumentos (t es opcional) |
+| `(return, a, -, -)` | `return a` | Retorna (a es opcional) |
+| `(func, f, params, -)` | `func f(p1, p2):` | Inicio de una función |
+| `(end_func, -, -, -)` | `end_func` | Fin de una función |
+| `(halt, -, -, -)` | `halt` | Fin del programa |
+
+### Ejemplo comentado
+
+Fragmento de `tests/caso_valido.txt`:
+
+```c
+int promedio(int n1, int n2, int n3) {
+    return (n1 + n2 + n3) / 3;
+}
+
+int aprobado(int nota) {
+    if (nota >= 6) return 1;
+    return 0;
+}
+```
+
+Su código intermedio (salida completa en `tests/caso_valido_salida.txt`; los
+comentarios se agregaron aquí):
+
+```
+   0: call main, 0              # el código global solo llama a main
+   1: halt                      # y termina el programa
+   2: func promedio(n1, n2, n3):
+   3:     t1 = n1 + n2          # cada operación usa un temporal nuevo
+   4:     t2 = t1 + n3          # la suma se asocia de izquierda a derecha
+   5:     t3 = t2 / 3
+   6:     return t3
+   7: end_func
+   8: func aprobado(nota):
+   9:     t4 = nota >= 6        # la comparación deja 1 o 0
+  10:     if_false t4 goto L1   # si es falsa, salta el "then"
+  11:     return 1
+  12: L1:
+  13:     return 0
+  14: end_func
+  ...
+  19:     param nota1           # primero se evalúan los argumentos,
+  20:     param nota2           # luego se pasan en orden
+  21:     param nota3
+  22:     t5 = call promedio, 3 # el resultado queda en t5
+  23:     prom = t5
+```
+
+## Fase 4, parte B: Código objeto (MIPS)
+
+`mips.py` traduce cada cuádruplo a MIPS32 y guarda el resultado en
+`<archivo>.asm`. Cada cuádruplo aparece como comentario `# ...` antes de sus
+instrucciones. Solo se traducen datos `int` y textos fijos dentro de `imprimir`.
+
+### Modelo de memoria
+
+- Variables globales en `.data` con etiqueta `g_<nombre>`; los textos de `imprimir`, como `.asciiz`.
+- Locales, parámetros y temporales en el registro de activación, direccionados desde `$fp`.
+- Cada valor ocupa 8 bytes (el `int` usa los primeros 4).
+- Cada cuádruplo carga sus operandos en `$t0` y `$t1`, opera y guarda el resultado en memoria.
+
+### Convención de llamadas y registro de activación
+
+- `param a`: reserva 8 bytes en la pila (`$sp -= 8`) y guarda el valor.
+- `call f, n`: `jal f_<nombre>`; al regresar libera los argumentos (`$sp += 8*n`) y toma el resultado de `$v0`.
+- `return a`: deja el valor en `$v0` y salta al epílogo `f_<nombre>_ret`, que restaura `$sp`, `$fp` y `$ra` y hace `jr $ra`.
+
+Prólogo de cada función:
+
+```asm
+addi $sp, $sp, -16
+sw   $ra, 8($sp)
+sw   $fp, 0($sp)
+move $fp, $sp
+addi $sp, $sp, -8*L      # L = locales + temporales de la función
+```
+
+Después, el prólogo suma 1 al contador de llamadas activas (`__depth`) y salta a
+`__err_stack` si pasa de 1000; el epílogo lo resta.
+
+Registro de activación de `promedio(n1, n2, n3)` (direcciones altas arriba):
+
+```
+            ┌──────────────────────────┐
+ $fp + 32   │ n1  (parámetro 0)        │  ┐
+ $fp + 24   │ n2  (parámetro 1)        │  │ los pone el llamador con "param"
+ $fp + 16   │ n3  (parámetro 2)        │  ┘
+            ├──────────────────────────┤
+ $fp + 8    │ $ra guardado             │  ┐ prólogo
+ $fp + 0    │ $fp del llamador         │  ┘ <── $fp
+            ├──────────────────────────┤
+ $fp - 8    │ t1                       │  ┐
+ $fp - 16   │ t2                       │  │ locales y temporales
+ $fp - 24   │ t3                       │  ┘ <── $sp
+            └──────────────────────────┘
+```
+
+En general, el parámetro `k` de `n` está en `$fp + 16 + 8*(n-1-k)` y el local o
+temporal número `i` en `$fp - 8*(i+1)`. Como cada llamada crea su propio
+registro, la recursión funciona.
+
+### Traducción de operaciones
+
+| Cuádruplo | MIPS |
+|-----------|------|
+| `t = a + b` | `lw $t0, a` / `lw $t1, b` / `add $t0, $t0, $t1` / `sw $t0, t` |
+| `t = a - b`, `t = a * b` | igual, con `sub` o `mul` |
+| `t = a / b` | `beq $t1, $zero, __err_div` / `div $t0, $t1` / `mflo $t0` |
+| `t = a < b` (y demás) | `slt`, `sgt`, `sle`, `sge`, `seq`, `sne` |
+| `t = -a` | `lw $t0, a` / `neg $t0, $t0` / `sw $t0, t` |
+| `if_false a goto L` | `lw $t0, a` / `beq $t0, $zero, L` |
+
+Las constantes se cargan con `li` en lugar de `lw`. La división trunca hacia cero.
+
+### Errores de ejecución
+
+| Situación | Mensaje |
+|-----------|---------|
+| División entre cero | `[ERROR DE EJECUCION] Division entre cero` |
+| Más de 1000 llamadas anidadas | `[ERROR DE EJECUCION] Desbordamiento de pila: mas de 1000 llamadas anidadas` |
+| Función no `void` que termina sin `return` | `[ERROR DE EJECUCION] La funcion 'nombre' termino sin retornar un valor` |
+
 ## Casos de prueba
 
 | Caso | Salida esperada en MARS | Captura |
@@ -278,7 +436,7 @@ de análisis, pero los que operan con `float` no generan `.asm`.
 | 1 | Analizador léxico (`lexer.py`) | Completa |
 | 2 | Analizador sintáctico (`sintactico.py`) | Completa |
 | 3 | Analizador semántico (`semantico.py`) | Completa |
-| 4 | Código intermedio y MIPS (`intermedio.py`, `mips.py`) | Implementada; falta su documentación |
+| 4 | Código intermedio y MIPS (`intermedio.py`, `mips.py`) | Completa |
 
 ## Documentación
 
@@ -287,6 +445,7 @@ de análisis, pero los que operan con `float` no generan `.asm`.
 | 1 | [Fase 1](docs/phase-1/ASSIGNMENT.md) | [Léxico](docs/phase-1/TECHNICAL-DOCS.md) |
 | 2 | [Fase 2](docs/phase-2/ASSIGNMENT.md) | [Sintáctico](docs/phase-2/TECHNICAL-DOCS.md) |
 | 3 | [Fase 3](docs/phase-3/ASSIGNMENT.md) | [Semántico](docs/phase-3/TECHNICAL-DOCS.md) |
+| 4 | [Fase 4](docs/phase-4/ASSIGNMENT.md) | [Intermedio y MIPS](docs/phase-4/TECHNICAL-DOCS.md) |
 
 ## Para desarrolladores
 
