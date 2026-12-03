@@ -6,7 +6,7 @@ código intermedio y produce un archivo `.asm` para el simulador MARS 4.5.
 
 ## Integrantes
 
-- Daniel Mancia — _carné pendiente_
+- Daniel Mancia — MF22-I04-001
 - Josue Tespan — _carné pendiente_
 - Milton Cuadra — _carné pendiente_
 
