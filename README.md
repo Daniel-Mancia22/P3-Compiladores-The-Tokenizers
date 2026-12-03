@@ -19,12 +19,13 @@ hoy realiza el análisis léxico y el sintáctico.
 ### Compilar un programa
 
 ```bash
-python main.py tests/caso_valido.txt
+python main.py tests/caso_valido_completo.txt
 ```
 
 El programa recibe la ruta del archivo fuente, imprime los tokens y errores
 léxicos y después los errores sintácticos o, si no hay, el árbol de sintaxis
-abstracta. Ningún análisis se detiene ante el primer error.
+abstracta. Ningún análisis se detiene ante el primer error. Termina con código 0
+si no hubo errores y 1 si los hubo.
 
 ### Pruebas automáticas
 
@@ -41,13 +42,11 @@ sintactico.py    Fase 2: parser descendente recursivo + AST
 GRAMATICA.md     Gramática en EBNF, precedencia y estrategia de recuperación
 docs/            Enunciado y documentación técnica por fase; guía del equipo
 tests/
-  caso_valido.txt                Programa completo sin errores
+  caso_valido_completo.txt       Programa completo sin errores
   caso_valido_expresiones.txt    Precedencia, asociatividad y paréntesis
   caso_valido_control.txt        Estructuras de control anidadas
   caso_valido_funciones.txt      Funciones, parámetros, llamadas y recursión
-  caso_error.txt                 Errores sintácticos intencionales
-  caso_error_lexico.txt          Errores léxicos intencionales
-  fase3/caso_error_semantico.txt Caso preparado para la Fase 3
+  presentacion/                  Casos para la defensa, uno por tipo de error
   test_sintactico.py             Pruebas automáticas del parser
 ```
 
@@ -89,8 +88,9 @@ no reconocido, número mal formado, cadena sin cerrar y comentario multilínea s
 cerrar.
 
 ```
-[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 1, Col 1]
-[TOKEN] Tipo: ID| Lexema: 'limite'| Posición: [Línea 1, Col 5]
+=== ANÁLISIS LÉXICO ===
+[TOKEN] Tipo: PR_INT          | Lexema: 'int'       | Posición: [Línea 1, Col 1]
+[TOKEN] Tipo: ID              | Lexema: 'limite'    | Posición: [Línea 1, Col 5]
 [ERROR LÉXICO] Carácter no reconocido '$' en Posición: [Línea 1, Col 14]
 ```
 
@@ -126,9 +126,10 @@ sentencia) para seguir encontrando errores en la misma ejecución.
 
 ### Ejemplo de salida con errores
 
-Fragmento de `python main.py tests/caso_error.txt`:
+Fragmento de `python main.py tests/presentacion/error_sintactico.txt`:
 
 ```
+=== ANÁLISIS SINTÁCTICO ===
 [ERROR SINTÁCTICO] Se esperaba ';' al final de la declaración pero se encontró 'int' en Posición: [Línea 2, Col 10]
 [ERROR SINTÁCTICO] Se esperaba ')' al cerrar la expresión pero se encontró ';' en Posición: [Línea 4, Col 17]
 [ERROR SINTÁCTICO] Se esperaba el tipo del parámetro pero se encontró '{' en Posición: [Línea 5, Col 9]
@@ -141,6 +142,7 @@ Errores sintácticos: 8
 Para `int x = factorial(5);`:
 
 ```
+=== ANÁLISIS SINTÁCTICO ===
 Análisis sintáctico completado sin errores.
 Programa
 └── Declaracion: int
@@ -155,9 +157,15 @@ Resultado: COMPILACIÓN EXITOSA
 
 | Caso | Resultado esperado |
 |------|--------------------|
-| `tests/caso_valido.txt` y los 3 `caso_valido_*.txt` | Sin errores, con AST |
-| `tests/caso_error.txt` | 8 errores sintácticos (y 3 léxicos) en una sola corrida |
-| `tests/caso_error_lexico.txt` | 6 errores léxicos; el análisis llega al final del archivo |
+| Los 4 `tests/caso_valido_*.txt` | Sin errores, con AST |
+
+### Casos para la presentación (`tests/presentacion/`)
+
+| Archivo | Qué muestra |
+|---------|-------------|
+| `error_lexico.txt` | 6 errores léxicos; el análisis llega al final del archivo |
+| `error_sintactico.txt` | 8 errores sintácticos (y 3 léxicos) en una sola corrida |
+| `error_semantico.txt` | Preparado para la Fase 3; hoy pasa sin errores |
 
 > **Nota:** el parser está en `sintactico.py` y no en `parser.py` porque en
 > Python 3.8 y 3.9 existe un módulo estándar llamado `parser` que tiene

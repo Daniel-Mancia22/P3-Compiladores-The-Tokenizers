@@ -25,7 +25,7 @@ Archivos de la fase:
 | `main.py` | Ejecuta léxico y sintáctico e imprime resultados |
 | `GRAMATICA.md` | Gramática, precedencia y puntos de sincronización |
 | `tests/test_sintactico.py` | Pruebas automáticas con `unittest` |
-| `tests/caso_error.txt` | Caso con errores sintácticos intencionales |
+| `tests/presentacion/error_sintactico.txt` | Caso con errores sintácticos intencionales |
 
 > El módulo se llama `sintactico.py` y no `parser.py` porque en Python 3.8 y
 > 3.9 existe un módulo estándar con ese nombre.
@@ -248,13 +248,15 @@ Dos protecciones evitan problemas típicos de la recuperación:
 `main.py` ejecuta primero el léxico (Fase 1) e imprime tokens y errores léxicos;
 luego pasa la lista de tokens válidos al parser e imprime los errores sintácticos.
 El AST se imprime solo si no hubo errores sintácticos, y el mensaje de
-compilación exitosa solo si tampoco hubo errores léxicos.
+compilación exitosa solo si tampoco hubo errores léxicos. Con cualquier error
+termina con código 1; sin errores, con 0.
 
 ## 8. Salida
 
 Programa válido (`int x = factorial(5);`), después de la salida léxica:
 
 ```
+=== ANÁLISIS SINTÁCTICO ===
 Análisis sintáctico completado sin errores.
 Programa
 └── Declaracion: int
@@ -268,6 +270,7 @@ Resultado: COMPILACIÓN EXITOSA
 Con errores no se imprime el AST:
 
 ```
+=== ANÁLISIS SINTÁCTICO ===
 [ERROR SINTÁCTICO] Se esperaba ';' al final de la declaración pero se encontró 'int' en Posición: [Línea 1, Col 10]
 [ERROR SINTÁCTICO] Se esperaba ')' al cerrar la condición del 'if' pero se encontró '{' en Posición: [Línea 3, Col 10]
 [ERROR SINTÁCTICO] 'else' sin 'if' correspondiente en Posición: [Línea 4, Col 1]
@@ -280,13 +283,13 @@ Errores sintácticos: 3
 
 | Archivo en `tests/` | Resultado esperado |
 |---------------------|--------------------|
-| `caso_valido.txt` | Programa completo: 0 errores, con AST |
+| `caso_valido_completo.txt` | Programa completo: 0 errores, con AST |
 | `caso_valido_expresiones.txt` | Precedencia, asociatividad y paréntesis: 0 errores |
 | `caso_valido_control.txt` | Estructuras de control anidadas: 0 errores |
 | `caso_valido_funciones.txt` | Funciones, parámetros y llamadas: 0 errores |
-| `caso_error.txt` | 8 errores sintácticos en una ejecución (y 3 léxicos) |
+| `presentacion/error_sintactico.txt` | 8 errores sintácticos en una ejecución (y 3 léxicos) |
 
-Errores sintácticos esperados en `caso_error.txt`:
+Errores sintácticos esperados en `error_sintactico.txt`:
 
 | Línea, Col | Error detectado |
 |------------|-----------------|
@@ -317,7 +320,7 @@ python -m unittest discover -s tests -v
 | `test_llave_sin_cerrar` | Un bloque sin `}` reporta el error al llegar a fin de archivo |
 | `test_else_sin_if` | Mensaje propio para un `else` suelto |
 | `test_anidamiento_extremo` | 5000 paréntesis dan un error, no una excepción |
-| `test_archivo_caso_error` | `caso_error.txt` reporta las 8 líneas esperadas |
+| `test_archivo_error_sintactico` | `error_sintactico.txt` reporta las 8 líneas esperadas |
 
 ## 10. Decisiones y limitaciones
 

@@ -7,6 +7,8 @@ Punto de entrada del programa. Uso:
 
 Fase 1: análisis léxico (tokens y errores léxicos).
 Fase 2: análisis sintáctico (errores sintácticos y AST).
+
+Termina con código 0 si no hubo errores y 1 si los hubo.
 """
 import sys
 
@@ -38,7 +40,8 @@ def print_lexical(tokens, errors) -> None:
 
     for line, col, kind, item in events:
         if kind == 'token':
-            print(f"[TOKEN] Tipo: {item.type}| Lexema: '{item.value}'| "
+            lexeme = f"'{item.value}'"
+            print(f"[TOKEN] Tipo: {item.type:<16}| Lexema: {lexeme:<12}| "
                   f"Posición: [Línea {line}, Col {col}]")
         else:
             print(f"[ERROR LÉXICO] {item.message} '{item.char}' en "
@@ -61,30 +64,32 @@ def print_ast(program) -> None:
         print("Error: el árbol es demasiado profundo para imprimirlo")
 
 
-def main() -> None:
+def main() -> int:
     # La consola de Windows puede no usar UTF-8 y fallaría con 'Línea' o 'LÉXICO'.
     sys.stdout.reconfigure(encoding='utf-8')
     sys.setrecursionlimit(RECURSION_LIMIT)
 
     if len(sys.argv) != 2:
         print("Uso: python main.py <archivo_fuente>")
-        sys.exit(1)
+        return 1
 
-    tokens, lexical_errors = Lexer(read_source(sys.argv[1])).tokenize()
+    source = read_source(sys.argv[1])
+    print("=== ANÁLISIS LÉXICO ===")
+    tokens, lexical_errors = Lexer(source).tokenize()
     print_lexical(tokens, lexical_errors)
 
-    print()
+    print("\n=== ANÁLISIS SINTÁCTICO ===")
     program, syntax_errors = Parser(tokens).parse()
-    if syntax_errors:
-        print_syntax_errors(syntax_errors)
-        return
-
-    print("Análisis sintáctico completado sin errores.")
-    print_ast(program)
+    if not syntax_errors:
+        print("Análisis sintáctico completado sin errores.")
+        print_ast(program)
     print_syntax_errors(syntax_errors)
-    if not lexical_errors:
-        print("Resultado: COMPILACIÓN EXITOSA")
+
+    if lexical_errors or syntax_errors:
+        return 1
+    print("Resultado: COMPILACIÓN EXITOSA")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

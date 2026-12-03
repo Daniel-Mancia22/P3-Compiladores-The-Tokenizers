@@ -132,7 +132,7 @@ Programa
 | 1 | Precedencia, asociatividad y paréntesis | [`caso_valido_expresiones.txt`](../../tests/caso_valido_expresiones.txt) |
 | 2 | Estructuras de control anidadas | [`caso_valido_control.txt`](../../tests/caso_valido_control.txt) |
 | 3 | Funciones, parámetros, llamadas anidadas y recursión | [`caso_valido_funciones.txt`](../../tests/caso_valido_funciones.txt) |
-| 4 | Programa completo | [`caso_valido.txt`](../../tests/caso_valido.txt) |
+| 4 | Programa completo | [`caso_valido_completo.txt`](../../tests/caso_valido_completo.txt) |
 
 Notas del enunciado: `else if` no requiere una regla especial; las partes del
 `for` son opcionales y `;` sola es una sentencia vacía válida; `imprimir` no es

@@ -23,7 +23,7 @@ class TestCasosValidos(unittest.TestCase):
 
     def test_casos_de_referencia(self):
         for name in ('caso_valido_expresiones.txt', 'caso_valido_control.txt',
-                     'caso_valido_funciones.txt', 'caso_valido.txt'):
+                     'caso_valido_funciones.txt', 'caso_valido_completo.txt'):
             with self.subTest(name):
                 _, errors = parse_file(name)
                 self.assertEqual(errors, [])
@@ -77,8 +77,8 @@ class TestErrores(unittest.TestCase):
         _, errors = parse("x = " + "(" * 5000 + "1" + ")" * 5000 + ";")
         self.assertEqual(len(errors), 1)
 
-    def test_archivo_caso_error(self):
-        _, errors = parse_file('caso_error.txt')
+    def test_archivo_error_sintactico(self):
+        _, errors = parse_file('presentacion/error_sintactico.txt')
         self.assertEqual([e.line for e in errors], [2, 4, 5, 9, 12, 13, 17, 19])
 
 

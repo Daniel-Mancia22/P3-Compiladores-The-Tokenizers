@@ -30,8 +30,8 @@ ver el [README principal](../../README.md).
 ## Cómo probar
 
 ```bash
-python main.py tests/caso_valido.txt
-python main.py tests/caso_error.txt
+python main.py tests/caso_valido_completo.txt
+python main.py tests/presentacion/error_sintactico.txt
 python -m unittest discover -s tests -v
 ```
 
