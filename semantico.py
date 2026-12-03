@@ -156,6 +156,15 @@ class SemanticAnalyzer:
     def visit_Programa(self, node: ASTNode):
         self.visit_children(node)
 
+    def value(self, node: ASTNode) -> str:
+        """Tipo de una expresión cuyo valor se usa; una llamada void no sirve."""
+        type_ = self.visit(node)
+        if type_ == 'void':
+            self.error(f"La función '{node.value}' es de tipo 'void' y no puede "
+                       "usarse en una expresión", node)
+            return ERROR
+        return type_
+
     # ---------- Declaraciones ----------
     def declare(self, symbol: Symbol, node: ASTNode):
         """Declara un símbolo y reporta si el nombre ya estaba en el ámbito."""
@@ -176,7 +185,7 @@ class SemanticAnalyzer:
     def visit_Declaracion(self, node: ASTNode):
         for var in node.children:
             if var.children:        # el valor se revisa antes de declarar: 'int a = a;' falla
-                value = self.visit(var.children[0])
+                value = self.value(var.children[0])
                 if node.value != 'void':    # 'void' ya se reporta al declarar
                     self.check_assignment(node.value, value, var.value, var)
             self.declare_variable('variable', node.value, var.value, var)
@@ -226,6 +235,23 @@ class SemanticAnalyzer:
     def visit_SentenciaVacia(self, node: ASTNode):
         pass
 
+    def visit_Return(self, node: ASTNode):
+        """Return -> [expresion?]"""
+        value = self.value(node.children[0]) if node.children else None
+        function = self.current_function
+        if function is None:
+            self.error("'return' fuera de una función", node)
+        elif function.type == 'void':
+            if value is not None:
+                self.error(f"La función '{function.name}' es de tipo 'void' y no puede "
+                           "retornar un valor", node)
+        elif value is None:
+            self.error(f"La función '{function.name}' debe retornar un valor de tipo "
+                       f"'{function.type}'", node)
+        elif value != ERROR and not assignable(function.type, value):
+            self.error(f"La función '{function.name}' debe retornar '{function.type}', "
+                       f"se encontró '{value}'", node)
+
     # ---------- Variables ----------
     def variable_type(self, name: str, node: ASTNode) -> str:
         """Tipo de la variable usada; ERROR si no se puede usar."""
@@ -252,12 +278,12 @@ class SemanticAnalyzer:
 
     def visit_Asignacion(self, node: ASTNode):
         target = self.variable_type(node.value, node)
-        value = self.visit(node.children[0])
+        value = self.value(node.children[0])
         return target if self.check_assignment(target, value, node.value, node) else ERROR
 
     # ---------- Operadores ----------
     def visit_OpBinaria(self, node: ASTNode):
-        left, right = [self.visit(child) for child in node.children]
+        left, right = [self.value(child) for child in node.children]
         if ERROR in (left, right):
             return ERROR
         result = binary_result(node.value, left, right)
@@ -267,11 +293,41 @@ class SemanticAnalyzer:
         return result
 
     def visit_OpUnaria(self, node: ASTNode):
-        operand = self.visit(node.children[0])
+        operand = self.value(node.children[0])
         if operand in NUMERIC or operand == ERROR:
             return operand
         self.error(f"Operador '{node.value}' no aplicable a '{operand}'", node)
         return ERROR
+
+    # ---------- Llamadas ----------
+    def find_function(self, name: str, node: ASTNode) -> Optional[Symbol]:
+        symbol = self.table.lookup(name)
+        if symbol is None:
+            self.error(f"Función '{name}' no declarada", node)
+        elif symbol.category != 'funcion':
+            self.error(f"'{name}' no es una función", node)
+        else:
+            return symbol
+        return None
+
+    def check_arguments(self, function: Symbol, args: List[str], node: ASTNode):
+        if len(args) != len(function.params):
+            self.error(f"La función '{function.name}' espera {len(function.params)} "
+                       f"argumento(s) pero recibió {len(args)}", node)
+            return
+        for i, (param, arg) in enumerate(zip(function.params, args)):
+            if param != 'void' and arg != ERROR and not assignable(param, arg):
+                self.error(f"El argumento {i + 1} de '{function.name}' debe ser '{param}', "
+                           f"se recibió '{arg}'", node.children[i])
+
+    def visit_Llamada(self, node: ASTNode):
+        function = self.find_function(node.value, node)
+        args = [self.value(child) for child in node.children]
+        if function is None:
+            return ERROR
+        if not function.variadic:           # imprimir acepta cualquier cantidad
+            self.check_arguments(function, args, node)
+        return function.type
 
     # ---------- Literales ----------
     def visit_Entero(self, node):
@@ -296,11 +352,6 @@ class SemanticAnalyzer:
         self.check_condition(node.children[0], 'if')
         for branch in node.children[1:]:          # Entonces y SiNo
             self.visit(branch.children[0])
-
-    # TODO: visit_Return, visit_Llamada.
-    #   - visit_Llamada: usar self.table.lookup().
-    #   - visit_Return: comparar contra self.current_function.
-    #   - Una llamada a función void solo es válida como sentencia (SentenciaExpresion).
 
 
 def format_table(table: SymbolTable) -> str:

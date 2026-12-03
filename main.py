@@ -7,12 +7,14 @@ Punto de entrada del programa. Uso:
 
 Fase 1: análisis léxico (tokens y errores léxicos).
 Fase 2: análisis sintáctico (errores sintácticos y AST).
+Fase 3: análisis semántico (errores semánticos y tabla de símbolos).
 
 Termina con código 0 si no hubo errores y 1 si los hubo.
 """
 import sys
 
 from lexer import Lexer
+from semantico import SemanticAnalyzer, format_table
 from sintactico import Parser
 
 # Permite árboles profundos, como muchos 'else if' seguidos.
@@ -64,6 +66,20 @@ def print_ast(program) -> None:
         print("Error: el árbol es demasiado profundo para imprimirlo")
 
 
+def run_semantic(program) -> int:
+    """Imprime errores y tabla de símbolos; retorna cuántos errores hubo."""
+    table, errors = SemanticAnalyzer().analyze(program)
+    for err in errors:
+        print(f"[ERROR SEMÁNTICO] {err.message} en "
+              f"Posición: [Línea {err.line}, Col {err.column}]")
+    if not errors:
+        print("Análisis semántico completado sin errores.")
+    print("\n=== TABLA DE SÍMBOLOS ===")
+    print(format_table(table))
+    print(f"\nErrores semánticos: {len(errors)}")
+    return len(errors)
+
+
 def main() -> int:
     # La consola de Windows puede no usar UTF-8 y fallaría con 'Línea' o 'LÉXICO'.
     sys.stdout.reconfigure(encoding='utf-8')
@@ -85,7 +101,15 @@ def main() -> int:
         print_ast(program)
     print_syntax_errors(syntax_errors)
 
-    if lexical_errors or syntax_errors:
+    print("\n=== ANÁLISIS SEMÁNTICO ===")
+    errors = len(lexical_errors) + len(syntax_errors)
+    if errors:
+        print("Análisis semántico omitido: corrija primero los errores anteriores.")
+    else:
+        errors = run_semantic(program)
+
+    if errors:
+        print(f"Resultado: {errors} error(es) encontrados")
         return 1
     print("Resultado: COMPILACIÓN EXITOSA")
     return 0
