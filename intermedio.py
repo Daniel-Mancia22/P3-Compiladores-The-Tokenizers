@@ -94,7 +94,8 @@ class IntermediateCodeGenerator:
         visible = any(name in s for s in self.scopes) or \
             (len(self.scopes) > 1 and name in self.global_names)
         looks_temp = name[0] == 't' and name[1:].isdigit()   # 't1' chocaría con un temporal
-        if visible or looks_temp:
+        reused = self.types[self.current_function].get(name, type_) != type_   # otro tipo
+        if visible or looks_temp or reused:
             self.rename_count[name] = self.rename_count.get(name, 0) + 1
             ir_name = f"{name}.{self.rename_count[name]}"
         else:
@@ -191,12 +192,25 @@ class IntermediateCodeGenerator:
         pass
 
     def stmt_Bloque(self, node: ASTNode):
-        # TODO: Abrir un ámbito (self.scopes.append({})), traducir y cerrarlo.
-        raise NotImplementedError("TODO: stmt_Bloque")
+        self.scopes.append({})
+        for child in node.children:
+            self.statement(child)
+        self.scopes.pop()
 
     def stmt_If(self, node: ASTNode):
-        # TODO: Ver el esquema del punto A.2.c del enunciado y stmt_While.
-        raise NotImplementedError("TODO: stmt_If")
+        """If -> [Condicion, Entonces, SiNo?]"""
+        cond = self.expr(node.children[0].children[0])
+        false_label = self.new_label()
+        self.emit('if_false', cond, None, false_label)
+        self.statement(node.children[1].children[0])
+        if len(node.children) == 2:                  # sin else
+            self.emit('label', None, None, false_label)
+            return
+        end = self.new_label()
+        self.emit('goto', None, None, end)
+        self.emit('label', None, None, false_label)
+        self.statement(node.children[2].children[0])
+        self.emit('label', None, None, end)
 
     # ---------- EJEMPLO RESUELTO ----------
     def stmt_While(self, node: ASTNode):
@@ -209,9 +223,25 @@ class IntermediateCodeGenerator:
         self.emit('label', None, None, end)
 
     def stmt_For(self, node: ASTNode):
-        # TODO: Ver el esquema del punto A.2.e. Las partes Inicio, Condicion y
-        #       Paso son opcionales; el último hijo siempre es el cuerpo.
-        raise NotImplementedError("TODO: stmt_For")
+        """For -> [Inicio?, Condicion?, Paso?, cuerpo]"""
+        parts = {part.kind: part.children[0] for part in node.children[:-1]}
+        self.scopes.append({})
+        init = parts.get('Inicio')
+        if init:
+            if init.kind == 'Declaracion':
+                self.statement(init)
+            else:
+                self.discard(init)
+        start, end = self.new_label(), self.new_label()
+        self.emit('label', None, None, start)
+        if 'Condicion' in parts:
+            self.emit('if_false', self.expr(parts['Condicion']), None, end)
+        self.statement(node.children[-1])
+        if 'Paso' in parts:
+            self.discard(parts['Paso'])
+        self.emit('goto', None, None, start)
+        self.emit('label', None, None, end)
+        self.scopes.pop()
 
     def stmt_Return(self, node: ASTNode):
         if not node.children:
