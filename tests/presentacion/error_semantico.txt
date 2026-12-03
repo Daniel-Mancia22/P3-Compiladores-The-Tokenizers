@@ -1,30 +1,25 @@
-// Caso de prueba con errores semánticos intencionales (Fase 3)
-int global_x = 10;
-int global_x = 20;              // redeclaración en ámbito global
+int contador = 0;
+float precio = 9.99;
+string nombre = "Ana";
 
-int suma(int a, int b) {
-    int a = 5;                  // redeclaración de parámetro en ámbito de función
-    return "no es entero";      // tipo de retorno incompatible (espera int, da string)
+int duplicar(int n) {
+    return n * 2;
 }
 
-void procedimiento() {
-    return 1;                   // función void no debe retornar valor
+void saludar() {
+    return 1;                       // return con valor en void
 }
 
-int sin_retorno(int x) {
-    int y = x + 1;              // falta return en función no-void (si lo validas o revisas)
-}
-
-void main() {
-    int n = 5;
-    n = "texto";                // asignación incompatible (string a int)
-    float f = 10;               // promoción válida int -> float
-    f = "malo";                 // asignación incompatible (string a float)
-
-    no_existe = 3;              // identificador/variable no declarada
-    int r = factorial(1, 2);    // cantidad de argumentos incorrecta (factorial espera 1)
-    int r2 = factorial("abc");  // tipo de argumento incorrecto (espera int, da string)
-
-    int invalido_op = n + "abc"; // operación inválida entre int y string
-    imprimir("ok", n, f);       // función predefinida variádica válida
+int main() {
+    int contador = 5;               // oculta la global: no es error
+    float total;
+    int contador = 10;              // redeclaración
+    total = precio * cantidad;      // no declarada
+    contador = nombre;              // asignación incompatible
+    nombre = nombre - "x";          // operandos incompatibles
+    duplicar(1, 2);                 // cantidad de argumentos
+    total = saludar() + 1;          // void en una expresión
+    if (nombre) { contador = 1; }   // condición no numérica
+    edad(3);                        // función no declarada
+    return;                         // return sin valor
 }
