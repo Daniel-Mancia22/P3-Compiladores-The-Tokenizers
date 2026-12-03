@@ -3,26 +3,28 @@ MÓDULO: main.py
 PROYECTO FINAL: COMPILADORES
 
 Punto de entrada del programa. Uso:
-    python main.py <archivo_fuente> [--tokens] [--ast] [--cuadruplos]
+    python main.py <archivo_fuente> [--tokens] [--ast] [--cuadruplos] [--asm]
 
 Fase 1: análisis léxico (tokens y errores léxicos).
 Fase 2: análisis sintáctico (errores sintácticos y AST).
 Fase 3: análisis semántico (errores semánticos y tabla de símbolos).
-Fase 4: código intermedio, solo si no hubo errores.
+Fase 4: código intermedio y ensamblador MIPS (.asm), solo si no hubo errores.
 
 Termina con código 0 si no hubo errores y 1 si los hubo.
 """
+import os
 import sys
 
 from intermedio import IntermediateCodeGenerator, format_code, format_quads
 from lexer import Lexer
+from mips import MipsError, MipsGenerator
 from semantico import SemanticAnalyzer, format_table
 from sintactico import Parser
 
 # Permite árboles profundos, como muchos 'else if' seguidos.
 RECURSION_LIMIT = 3000
-OPTIONS = {'--tokens', '--ast', '--cuadruplos'}
-USAGE = "Uso: python main.py <archivo_fuente> [--tokens] [--ast] [--cuadruplos]"
+OPTIONS = {'--tokens', '--ast', '--cuadruplos', '--asm'}
+USAGE = "Uso: python main.py <archivo_fuente> [--tokens] [--ast] [--cuadruplos] [--asm]"
 
 
 def parse_args(args):
@@ -95,19 +97,44 @@ def run_semantic(program) -> int:
     return len(errors)
 
 
-def run_intermediate(program, show_quads: bool) -> int:
-    """Imprime el código intermedio; retorna cuántos errores hubo."""
+def run_intermediate(program, show_quads: bool):
+    """Imprime el código intermedio; retorna (generador, cuádruplos) o None."""
     print("\n=== CÓDIGO INTERMEDIO (TRES DIRECCIONES) ===")
+    generator = IntermediateCodeGenerator()
     try:
-        code = IntermediateCodeGenerator().generate(program)
+        code = generator.generate(program)
     except RecursionError:
         print("Error: el programa es demasiado profundo para generar código")
-        return 1
+        return None
     print(format_code(code))
     if show_quads:
         print("\n=== CUÁDRUPLOS ===")
         print(format_quads(code))
     print()
+    return generator, code
+
+
+def run_mips(generator, code, source: str, show_asm: bool) -> int:
+    """Guarda el ensamblador junto al fuente; retorna cuántos errores hubo."""
+    print("=== CÓDIGO MIPS ===")
+    if source.lower().endswith('.asm'):
+        print("Error: el archivo fuente no puede tener extensión .asm")
+        return 1
+    target = os.path.splitext(source)[0] + '.asm'
+    try:
+        assembly = MipsGenerator(code, generator.types, generator.return_types).generate()
+        with open(target, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(assembly)
+    except MipsError as exc:
+        print(f"Error: {exc}")
+        return 1
+    except OSError as exc:
+        print(f"Error: no se pudo escribir '{target}': {exc.strerror}")
+        return 1
+    if show_asm:
+        print(assembly)
+    print(f"Ensamblador generado: {target} ({len(assembly.splitlines())} líneas)")
+    print(f"Para ejecutarlo:  java -jar Mars4_5.jar nc {target}\n")
     return 0
 
 
@@ -142,7 +169,8 @@ def main() -> int:
     else:
         errors = run_semantic(program)
     if not errors:
-        errors = run_intermediate(program, '--cuadruplos' in options)
+        generated = run_intermediate(program, '--cuadruplos' in options)
+        errors = run_mips(*generated, path, '--asm' in options) if generated else 1
 
     if errors:
         print(f"Resultado: {errors} error(es) encontrados")

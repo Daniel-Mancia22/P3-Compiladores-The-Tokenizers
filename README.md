@@ -1,8 +1,8 @@
 # Proyecto Final de Compiladores
 
 Compilador para un lenguaje tipo C, escrito en Python puro (sin PLY, ANTLR, Flex
-ni otras librerías de análisis). Recibe un archivo fuente y lo analiza por fases:
-hoy realiza el análisis léxico, el sintáctico y el semántico.
+ni otras librerías de análisis). Recibe un archivo fuente, lo analiza, genera
+código intermedio y produce un archivo `.asm` para el simulador MARS 4.5.
 
 ## Integrantes
 
@@ -15,6 +15,7 @@ hoy realiza el análisis léxico, el sintáctico y el semántico.
 ### Requisitos
 
 - Python 3.8 o superior (no hay dependencias externas).
+- Java 8 o superior y `Mars4_5.jar` para ejecutar el ensamblador.
 
 ### Compilar un programa
 
@@ -24,8 +25,8 @@ python main.py tests/caso_valido_completo.txt
 
 El programa recibe la ruta del archivo fuente e imprime los errores léxicos,
 sintácticos y semánticos, la tabla de símbolos y, si no hubo errores, el código
-intermedio. Ningún análisis se detiene ante el primer error. Termina con código 0
-si no hubo errores y 1 si los hubo.
+intermedio y el ensamblador MIPS. Ningún análisis se detiene ante el primer error.
+Termina con código 0 si no hubo errores y 1 si los hubo.
 
 Opciones (se pueden combinar):
 
@@ -34,6 +35,17 @@ Opciones (se pueden combinar):
 | `--tokens`      | La lista de tokens (Fase 1)             |
 | `--ast`         | El árbol de sintaxis abstracta (Fase 2) |
 | `--cuadruplos`  | La tabla de cuádruplos (Fase 4, parte A) |
+| `--asm`         | El ensamblador MIPS (Fase 4, parte B)   |
+
+Si no hubo errores, el ensamblador se guarda junto al archivo fuente con extensión
+`.asm`. MIPS solo traduce datos `int` (y textos fijos en `imprimir`); un programa
+que opere con `float` o `string` muestra un mensaje y no genera el archivo.
+
+### Ejecutar en MARS
+
+```bash
+java -jar Mars4_5.jar nc programa.asm
+```
 
 ### Pruebas automáticas
 
@@ -49,6 +61,7 @@ lexer.py         Fase 1: analizador léxico
 sintactico.py    Fase 2: parser descendente recursivo + AST
 semantico.py     Fase 3: tabla de símbolos con ámbitos + verificación de tipos
 intermedio.py    Fase 4A: código intermedio (cuádruplos)
+mips.py          Fase 4B: ensamblador MIPS32
 GRAMATICA.md     Gramática en EBNF, precedencia y estrategia de recuperación
 docs/            Enunciado y documentación técnica por fase; guía del equipo
 tests/
@@ -225,7 +238,7 @@ Resultado: 10 error(es) encontrados
 
 | Caso | Resultado esperado |
 |------|--------------------|
-| Los `tests/caso_valido_*.txt` | Sin errores; tabla de símbolos y código intermedio |
+| Los `tests/caso_valido_*.txt` | Sin errores de análisis; tabla de símbolos y código intermedio |
 
 ### Casos para la presentación (`tests/presentacion/`)
 
@@ -246,7 +259,7 @@ Resultado: 10 error(es) encontrados
 | 1 | Analizador léxico (`lexer.py`) | Completa |
 | 2 | Analizador sintáctico (`sintactico.py`) | Completa |
 | 3 | Analizador semántico (`semantico.py`) | Completa |
-| 4 | Código intermedio y MIPS | Código intermedio listo; MIPS pendiente |
+| 4 | Código intermedio y MIPS (`intermedio.py`, `mips.py`) | Implementada; faltan sus casos de prueba |
 
 ## Documentación
 

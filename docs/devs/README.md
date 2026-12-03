@@ -38,8 +38,9 @@ python main.py tests/presentacion/error_semantico.txt
 python -m unittest discover -s tests -v
 ```
 
-El caso válido no debe reportar errores; el caso con errores debe reportarlos
-todos en una sola ejecución sin detenerse.
+El caso válido no debe reportar errores de análisis (como usa `float`, MIPS muestra
+que no lo soporta); el caso con errores debe reportarlos todos en una sola
+ejecución sin detenerse.
 
 ## Qué no subir al repositorio
 
