@@ -3,22 +3,35 @@ MÓDULO: main.py
 PROYECTO FINAL: COMPILADORES
 
 Punto de entrada del programa. Uso:
-    python main.py <ruta_del_archivo_fuente>
+    python main.py <archivo_fuente> [--tokens] [--ast] [--cuadruplos]
 
 Fase 1: análisis léxico (tokens y errores léxicos).
 Fase 2: análisis sintáctico (errores sintácticos y AST).
 Fase 3: análisis semántico (errores semánticos y tabla de símbolos).
+Fase 4: código intermedio, solo si no hubo errores.
 
 Termina con código 0 si no hubo errores y 1 si los hubo.
 """
 import sys
 
+from intermedio import IntermediateCodeGenerator, format_code, format_quads
 from lexer import Lexer
 from semantico import SemanticAnalyzer, format_table
 from sintactico import Parser
 
 # Permite árboles profundos, como muchos 'else if' seguidos.
 RECURSION_LIMIT = 3000
+OPTIONS = {'--tokens', '--ast', '--cuadruplos'}
+USAGE = "Uso: python main.py <archivo_fuente> [--tokens] [--ast] [--cuadruplos]"
+
+
+def parse_args(args):
+    """Retorna (ruta, opciones), o None si los argumentos no son válidos."""
+    paths = [a for a in args if not a.startswith('--')]
+    options = {a for a in args if a.startswith('--')}
+    if len(paths) != 1 or options - OPTIONS:
+        return None
+    return paths[0], options
 
 
 def read_source(path: str) -> str:
@@ -34,9 +47,9 @@ def read_source(path: str) -> str:
     sys.exit(1)
 
 
-def print_lexical(tokens, errors) -> None:
-    """Imprime tokens y errores léxicos en orden de aparición."""
-    events = [(t.line, t.column, 'token', t) for t in tokens]
+def print_lexical(tokens, errors, show_tokens: bool) -> None:
+    """Imprime errores léxicos y, si se piden, los tokens, en orden de aparición."""
+    events = [(t.line, t.column, 'token', t) for t in tokens] if show_tokens else []
     events += [(e.line, e.column, 'error', e) for e in errors]
     events.sort(key=lambda ev: (ev[0], ev[1]))
 
@@ -49,7 +62,9 @@ def print_lexical(tokens, errors) -> None:
             print(f"[ERROR LÉXICO] {item.message} '{item.char}' en "
                   f"Posición: [Línea {line}, Col {col}]")
 
-    print(f"\nTokens: {len(tokens)} | Errores léxicos: {len(errors)}")
+    if events:
+        print()
+    print(f"Tokens: {len(tokens)} | Errores léxicos: {len(errors)}")
 
 
 def print_syntax_errors(errors) -> None:
@@ -80,25 +95,44 @@ def run_semantic(program) -> int:
     return len(errors)
 
 
+def run_intermediate(program, show_quads: bool) -> int:
+    """Imprime el código intermedio; retorna cuántos errores hubo."""
+    print("\n=== CÓDIGO INTERMEDIO (TRES DIRECCIONES) ===")
+    try:
+        code = IntermediateCodeGenerator().generate(program)
+    except RecursionError:
+        print("Error: el programa es demasiado profundo para generar código")
+        return 1
+    print(format_code(code))
+    if show_quads:
+        print("\n=== CUÁDRUPLOS ===")
+        print(format_quads(code))
+    print()
+    return 0
+
+
 def main() -> int:
     # La consola de Windows puede no usar UTF-8 y fallaría con 'Línea' o 'LÉXICO'.
     sys.stdout.reconfigure(encoding='utf-8')
     sys.setrecursionlimit(RECURSION_LIMIT)
 
-    if len(sys.argv) != 2:
-        print("Uso: python main.py <archivo_fuente>")
+    arguments = parse_args(sys.argv[1:])
+    if arguments is None:
+        print(USAGE)
         return 1
 
-    source = read_source(sys.argv[1])
+    path, options = arguments
+    source = read_source(path)
     print("=== ANÁLISIS LÉXICO ===")
     tokens, lexical_errors = Lexer(source).tokenize()
-    print_lexical(tokens, lexical_errors)
+    print_lexical(tokens, lexical_errors, '--tokens' in options)
 
     print("\n=== ANÁLISIS SINTÁCTICO ===")
     program, syntax_errors = Parser(tokens).parse()
     if not syntax_errors:
         print("Análisis sintáctico completado sin errores.")
-        print_ast(program)
+        if '--ast' in options:
+            print_ast(program)
     print_syntax_errors(syntax_errors)
 
     print("\n=== ANÁLISIS SEMÁNTICO ===")
@@ -107,6 +141,8 @@ def main() -> int:
         print("Análisis semántico omitido: corrija primero los errores anteriores.")
     else:
         errors = run_semantic(program)
+    if not errors:
+        errors = run_intermediate(program, '--cuadruplos' in options)
 
     if errors:
         print(f"Resultado: {errors} error(es) encontrados")

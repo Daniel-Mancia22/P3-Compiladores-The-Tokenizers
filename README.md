@@ -22,11 +22,18 @@ hoy realiza el análisis léxico, el sintáctico y el semántico.
 python main.py tests/caso_valido_completo.txt
 ```
 
-El programa recibe la ruta del archivo fuente, imprime los tokens y errores
-léxicos, después los errores sintácticos o, si no hay, el árbol de sintaxis
-abstracta, y al final los errores semánticos y la tabla de símbolos. Ningún
-análisis se detiene ante el primer error. Termina con código 0 si no hubo errores
-y 1 si los hubo.
+El programa recibe la ruta del archivo fuente e imprime los errores léxicos,
+sintácticos y semánticos, la tabla de símbolos y, si no hubo errores, el código
+intermedio. Ningún análisis se detiene ante el primer error. Termina con código 0
+si no hubo errores y 1 si los hubo.
+
+Opciones (se pueden combinar):
+
+| Opción          | Qué imprime además                      |
+|-----------------|-----------------------------------------|
+| `--tokens`      | La lista de tokens (Fase 1)             |
+| `--ast`         | El árbol de sintaxis abstracta (Fase 2) |
+| `--cuadruplos`  | La tabla de cuádruplos (Fase 4, parte A) |
 
 ### Pruebas automáticas
 
@@ -41,6 +48,7 @@ main.py          Punto de entrada: ejecuta las fases en orden
 lexer.py         Fase 1: analizador léxico
 sintactico.py    Fase 2: parser descendente recursivo + AST
 semantico.py     Fase 3: tabla de símbolos con ámbitos + verificación de tipos
+intermedio.py    Fase 4A: código intermedio (cuádruplos)
 GRAMATICA.md     Gramática en EBNF, precedencia y estrategia de recuperación
 docs/            Enunciado y documentación técnica por fase; guía del equipo
 tests/
@@ -93,6 +101,8 @@ Errores léxicos detectados (el análisis continúa después de cada uno): cará
 no reconocido, número mal formado, cadena sin cerrar y comentario multilínea sin
 cerrar.
 
+Salida con `--tokens`:
+
 ```
 === ANÁLISIS LÉXICO ===
 [TOKEN] Tipo: PR_INT          | Lexema: 'int'       | Posición: [Línea 1, Col 1]
@@ -116,8 +126,8 @@ Operadores, delimitadores y palabras reservadas se comparan por su lexema
 de tipo (por ejemplo `OP_EQ` en lugar de `OP_REL`). Identificadores y literales
 se comparan por tipo (`ID`, `INT_LITERAL`, `FLOAT_LITERAL`, `STRING_LITERAL`).
 Consume la lista de tokens del lexer y construye un **Árbol de Sintaxis Abstracta
-(AST)**, que se imprime cuando el programa es correcto y servirá de entrada para
-el análisis semántico. Cada nodo guarda su línea y columna.
+(AST)**, que se imprime con `--ast` cuando el programa es correcto y es la entrada
+del análisis semántico. Cada nodo guarda su línea y columna.
 
 Construcciones soportadas: declaraciones de variables (múltiples y con
 inicialización), asignaciones, funciones con parámetros y tipo de retorno,
@@ -145,7 +155,7 @@ Errores sintácticos: 8
 
 ### Ejemplo de AST
 
-Para `int x = factorial(5);`:
+Para `int x = factorial(5);`, con `--ast`:
 
 ```
 === ANÁLISIS SINTÁCTICO ===
@@ -215,7 +225,7 @@ Resultado: 10 error(es) encontrados
 
 | Caso | Resultado esperado |
 |------|--------------------|
-| Los `tests/caso_valido_*.txt` | Sin errores, con AST y tabla de símbolos |
+| Los `tests/caso_valido_*.txt` | Sin errores; tabla de símbolos y código intermedio |
 
 ### Casos para la presentación (`tests/presentacion/`)
 
@@ -236,7 +246,7 @@ Resultado: 10 error(es) encontrados
 | 1 | Analizador léxico (`lexer.py`) | Completa |
 | 2 | Analizador sintáctico (`sintactico.py`) | Completa |
 | 3 | Analizador semántico (`semantico.py`) | Completa |
-| 4 | Código intermedio y MIPS | Pendiente |
+| 4 | Código intermedio y MIPS | Código intermedio listo; MIPS pendiente |
 
 ## Documentación
 

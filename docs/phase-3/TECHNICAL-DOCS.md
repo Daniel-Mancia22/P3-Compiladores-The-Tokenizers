@@ -128,7 +128,8 @@ Verificaciones adicionales implementadas:
 
 Si hubo errores léxicos o sintácticos se imprime
 `Análisis semántico omitido: corrija primero los errores anteriores.` Si no,
-`run_semantic` imprime los errores, la tabla y su total. El resultado final es
+`run_semantic` imprime los errores, la tabla y su total; sin errores sigue la
+generación de código intermedio. El resultado final es
 `COMPILACIÓN EXITOSA` (código 0) o `N error(es) encontrados` (código 1).
 
 ## 8. Salida

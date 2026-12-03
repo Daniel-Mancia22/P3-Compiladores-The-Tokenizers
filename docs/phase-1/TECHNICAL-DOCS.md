@@ -129,7 +129,8 @@ flowchart TD
 `main.py` lee el archivo en UTF-8 (con o sin BOM). Si no puede abrirlo o no está
 en UTF-8, muestra un mensaje de error y termina con código 1, sin traceback.
 Luego ejecuta `Lexer(code).tokenize()` y recibe dos listas independientes. Las une, las ordena por (línea, columna) para imprimirlas
-en el orden en que aparecen en el código y muestra un resumen final. Fuerza la
+en el orden en que aparecen en el código y muestra un resumen final. Los tokens
+solo se listan con la opción `--tokens`; los errores se imprimen siempre. Fuerza la
 salida a UTF-8 para que la consola de Windows imprima `Línea` y `LÉXICO`. Termina
 con código 0 si no hubo errores y 1 si los hubo.
 
@@ -146,6 +147,8 @@ El análisis nunca se detiene: cada error se registra y el lexer sigue.
 
 ## 6. Formato de salida
 
+Con `--tokens`:
+
 ```
 === ANÁLISIS LÉXICO ===
 [TOKEN] Tipo: PR_INT          | Lexema: 'int'       | Posición: [Línea 2, Col 1]
@@ -154,7 +157,8 @@ El análisis nunca se detiene: cada error se registra y el lexer sigue.
 
 Las columnas del tipo y del lexema van alineadas. Al final se imprime un resumen: `Tokens: N | Errores léxicos: M`.
 
-Ejemplo real con `python main.py tests/presentacion/error_lexico.txt` (fragmento):
+Ejemplo real con `python main.py tests/presentacion/error_lexico.txt --tokens`
+(fragmento):
 
 ```
 [TOKEN] Tipo: PR_INT          | Lexema: 'int'       | Posición: [Línea 2, Col 1]
@@ -179,8 +183,8 @@ Tokens: 36 | Errores léxicos: 6
 | `tests/presentacion/error_sintactico.txt` | `$`, `@` y `#` junto a los errores sintácticos | 3 errores léxicos |
 
 ```bash
-python main.py tests/caso_valido_completo.txt
-python main.py tests/presentacion/error_lexico.txt
+python main.py tests/caso_valido_completo.txt --tokens
+python main.py tests/presentacion/error_lexico.txt --tokens
 ```
 
 ## 8. Decisiones de diseño y limitaciones
