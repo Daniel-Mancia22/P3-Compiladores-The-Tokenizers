@@ -77,6 +77,7 @@ class SymbolTable:
 
 ERROR = 'error'      # tipo de una expresión que ya generó un error (evita cascadas)
 NUMERIC = ('int', 'float')
+ARITHMETIC = ('+', '-', '*', '/')
 
 REDECLARED = {
     'variable': "Variable '{}' ya declarada",
@@ -84,9 +85,24 @@ REDECLARED = {
     'funcion': "Función '{}' ya declarada",
 }
 
-# TODO: Implementar las reglas del punto 2.4 del enunciado, por ejemplo:
-# def assignable(target, value) -> bool:     (¿se puede guardar 'value' en 'target'?)
-# def binary_result(op, left, right) -> str: (tipo resultante o ERROR)
+
+def assignable(target: str, value: str) -> bool:
+    """¿Se puede guardar un 'value' en un 'target'?"""
+    return target == value or (target == 'float' and value == 'int')
+
+
+def binary_result(op: str, left: str, right: str) -> str:
+    """Tipo que resulta de 'left op right', o ERROR."""
+    numbers = left in NUMERIC and right in NUMERIC
+    strings = left == right == 'string'
+    if op in ARITHMETIC:
+        if numbers:
+            return 'float' if 'float' in (left, right) else 'int'
+        return 'string' if strings and op == '+' else ERROR
+    if numbers or (strings and op in ('==', '!=')):     # comparaciones: 1 o 0
+        return 'int'
+    return ERROR
+
 
 # ==============================================================================
 # 3. ANALIZADOR SEMÁNTICO
@@ -118,14 +134,20 @@ class SemanticAnalyzer:
         self.errors.append(SemanticError(message, node.line, node.column))
 
     def analyze(self, ast: ASTNode) -> Tuple[SymbolTable, List[SemanticError]]:
-        self.visit(ast)
+        try:
+            self.visit(ast)
+        except RecursionError:
+            self.error("Se encontró una estructura demasiado anidada", ast)
         return self.table, self.errors
 
     def visit(self, node: ASTNode):
         method = getattr(self, f"visit_{node.kind}", None)
         if method is None:
             raise NotImplementedError(f"TODO: visit_{node.kind}")
-        return method(node)
+        result = method(node)
+        if result is not None:      # solo las expresiones: se anota para la Fase 4
+            node.type = result
+        return result
 
     def visit_children(self, node: ASTNode):
         for child in node.children:
@@ -154,7 +176,9 @@ class SemanticAnalyzer:
     def visit_Declaracion(self, node: ASTNode):
         for var in node.children:
             if var.children:        # el valor se revisa antes de declarar: 'int a = a;' falla
-                self.visit(var.children[0])
+                value = self.visit(var.children[0])
+                if node.value != 'void':    # 'void' ya se reporta al declarar
+                    self.check_assignment(node.value, value, var.value, var)
             self.declare_variable('variable', node.value, var.value, var)
 
     def visit_Funcion(self, node: ASTNode):
@@ -191,6 +215,11 @@ class SemanticAnalyzer:
         self.visit(node.children[-1])
         self.table.close_scope()
 
+    def visit_While(self, node: ASTNode):
+        """While -> [Condicion, cuerpo]"""
+        self.check_condition(node.children[0], 'while')
+        self.visit(node.children[1])
+
     def visit_SentenciaExpresion(self, node: ASTNode):
         self.visit_children(node)
 
@@ -212,10 +241,37 @@ class SemanticAnalyzer:
     def visit_Identificador(self, node: ASTNode):
         return self.variable_type(node.value, node)
 
+    def check_assignment(self, target: str, value: str, name: str, node: ASTNode) -> bool:
+        if ERROR in (target, value):        # ya se reportó
+            return False
+        if not assignable(target, value):
+            self.error(f"Tipos incompatibles: no se puede asignar '{value}' a "
+                       f"'{name}' de tipo '{target}'", node)
+            return False
+        return True
+
     def visit_Asignacion(self, node: ASTNode):
         target = self.variable_type(node.value, node)
-        self.visit(node.children[0])
-        return target
+        value = self.visit(node.children[0])
+        return target if self.check_assignment(target, value, node.value, node) else ERROR
+
+    # ---------- Operadores ----------
+    def visit_OpBinaria(self, node: ASTNode):
+        left, right = [self.visit(child) for child in node.children]
+        if ERROR in (left, right):
+            return ERROR
+        result = binary_result(node.value, left, right)
+        if result == ERROR:
+            self.error(f"Operador '{node.value}' no aplicable entre "
+                       f"'{left}' y '{right}'", node)
+        return result
+
+    def visit_OpUnaria(self, node: ASTNode):
+        operand = self.visit(node.children[0])
+        if operand in NUMERIC or operand == ERROR:
+            return operand
+        self.error(f"Operador '{node.value}' no aplicable a '{operand}'", node)
+        return ERROR
 
     # ---------- Literales ----------
     def visit_Entero(self, node):
@@ -241,7 +297,7 @@ class SemanticAnalyzer:
         for branch in node.children[1:]:          # Entonces y SiNo
             self.visit(branch.children[0])
 
-    # TODO: visit_While, visit_Return, visit_OpBinaria, visit_OpUnaria, visit_Llamada.
+    # TODO: visit_Return, visit_Llamada.
     #   - visit_Llamada: usar self.table.lookup().
     #   - visit_Return: comparar contra self.current_function.
     #   - Una llamada a función void solo es válida como sentencia (SentenciaExpresion).
