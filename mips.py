@@ -26,6 +26,11 @@ MAX_DEPTH = 1000
 # Instrucción de cada operador entre int; la división se trata aparte.
 INT_OPS = {'+': 'add', '-': 'sub', '*': 'mul', '<': 'slt', '>': 'sgt',
            '<=': 'sle', '>=': 'sge', '==': 'seq', '!=': 'sne'}
+# Lo mismo entre double (extra). Una comparación es (instrucción, invertir operandos):
+# MIPS solo tiene c.lt.d, c.le.d y c.eq.d; 'a > b' se calcula como 'b < a'.
+FLOAT_OPS = {'+': 'add.d', '-': 'sub.d', '*': 'mul.d', '/': 'div.d'}
+FLOAT_CMP = {'<': ('c.lt.d', False), '>': ('c.lt.d', True), '<=': ('c.le.d', False),
+             '>=': ('c.le.d', True), '==': ('c.eq.d', False), '!=': ('c.eq.d', False)}
 
 
 class MipsError(Exception):
@@ -251,25 +256,43 @@ class MipsGenerator:
             self.emit("li $v0, 10")
             self.emit("syscall")
         elif op == 'neg':
-            self.require_int(q.arg1, "el menos unario")
-            self.load_word(q.arg1, "$t0")
-            self.emit("neg $t0, $t0")
-            self.store_word("$t0", q.result)
+            if self.require_number(q.arg1, "el menos unario") == 'float':
+                self.load_double(q.arg1, "$f0")
+                self.emit("neg.d $f0, $f0")
+                self.store_double("$f0", q.result)
+            else:
+                self.load_word(q.arg1, "$t0")
+                self.emit("neg $t0, $t0")
+                self.store_word("$t0", q.result)
         elif op == 'if_false':
-            self.require_int(q.arg1, "una condición")
-            self.load_word(q.arg1, "$t0")
-            self.emit(f"beq $t0, $zero, {q.result}")
+            if self.require_number(q.arg1, "una condición") == 'float':
+                self.load_double(q.arg1, "$f0")
+                self.jump_if_zero("$f0", q.result)
+            else:
+                self.load_word(q.arg1, "$t0")
+                self.emit(f"beq $t0, $zero, {q.result}")
         else:
             raise NotImplementedError(f"Operación sin traducir: '{op}'")
 
-    def require_int(self, operand: str, what: str):
+    def require_number(self, operand: str, what: str) -> str:
+        """Tipo del operando ('int' o 'float'); los string no se traducen a MIPS."""
         type_ = self.type_of(operand)
-        if type_ != 'int':
-            raise MipsError(f"la generación de MIPS no soporta {what} con {type_}")
+        if type_ == 'string':
+            raise MipsError(f"la generación de MIPS no soporta {what} con string")
+        return type_
+
+    def jump_if_zero(self, freg: str, target: str):
+        """Salta a target si el double de freg vale 0.0."""
+        self.emit("mtc1 $zero, $f4")
+        self.emit("cvt.d.w $f4, $f4")
+        self.emit(f"c.eq.d {freg}, $f4")
+        self.emit(f"bc1t {target}")
 
     def binary(self, q: Quad):
-        """t = a op b (solo int)."""
-        self.require_int(q.arg1, f"la operación '{q.op}'")
+        """t = a op b. Los dos operandos tienen el mismo tipo: la Parte A ya insertó 'itof'."""
+        if self.require_number(q.arg1, f"la operación '{q.op}'") == 'float':
+            self.binary_float(q)
+            return
         self.load_word(q.arg1, "$t0")
         self.load_word(q.arg2, "$t1")
         if q.op == '/':
@@ -278,6 +301,24 @@ class MipsGenerator:
             self.emit("mflo $t0")
         else:
             self.emit(f"{INT_OPS[q.op]} $t0, $t0, $t1")
+        self.store_word("$t0", q.result)
+
+    def binary_float(self, q: Quad):
+        """t = a op b entre double ($f0 y $f2). Las comparaciones dejan un int (1 o 0)."""
+        self.load_double(q.arg1, "$f0")
+        self.load_double(q.arg2, "$f2")
+        if q.op in FLOAT_OPS:
+            if q.op == '/':
+                self.jump_if_zero("$f2", "__err_div")
+            self.emit(f"{FLOAT_OPS[q.op]} $f0, $f0, $f2")
+            self.store_double("$f0", q.result)
+            return
+        instruction, swap = FLOAT_CMP[q.op]
+        left, right = ("$f2", "$f0") if swap else ("$f0", "$f2")
+        self.emit("li $t0, 1")
+        self.emit(f"{instruction} {left}, {right}")
+        # movf/movt ponen 0 según la bandera de la comparación; '!=' es '==' al revés.
+        self.emit(f"{'movt' if q.op == '!=' else 'movf'} $t0, $zero")
         self.store_word("$t0", q.result)
 
     def call(self, q: Quad):

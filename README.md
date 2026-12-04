@@ -38,8 +38,9 @@ Opciones (se pueden combinar):
 | `--asm`         | El ensamblador MIPS (Fase 4, parte B)   |
 
 Si no hubo errores, el ensamblador se guarda junto al archivo fuente con extensión
-`.asm`. MIPS solo traduce datos `int` (y textos fijos en `imprimir`); un programa
-que opere con `float` o `string` muestra un mensaje y no genera el archivo.
+`.asm`. MIPS traduce datos `int` y `float` (extra) y textos fijos en `imprimir`; un
+programa que opere con `string` (concatenar o comparar) muestra un mensaje y no
+genera el archivo.
 
 ### Ejecutar en MARS
 
@@ -79,6 +80,7 @@ tests/
   caso_valido_salida.txt         Salida del compilador con --cuadruplos
   caso_recursion.txt             Función recursiva (Fibonacci) en un ciclo for
   caso_error_division.txt        División entre cero en ejecución
+  caso_float.txt                 Extra: operaciones float en MIPS (Ejemplo A)
   capturas/                      Capturas de MARS de los tres casos anteriores
   caso_valido_completo.txt       Programa completo sin errores
   caso_valido_expresiones.txt    Precedencia, asociatividad y paréntesis
@@ -342,7 +344,8 @@ comentarios se agregaron aquí):
 
 `mips.py` traduce cada cuádruplo a MIPS32 y guarda el resultado en
 `<archivo>.asm`. Cada cuádruplo aparece como comentario `# ...` antes de sus
-instrucciones. Solo se traducen datos `int` y textos fijos dentro de `imprimir`.
+instrucciones. Se traducen datos `int`, `float` (extra, ver más abajo) y textos fijos
+dentro de `imprimir`.
 
 ### Modelo de memoria
 
@@ -404,6 +407,27 @@ registro, la recursión funciona.
 
 Las constantes se cargan con `li` en lugar de `lw`. La división trunca hacia cero.
 
+### Extra: `float` en MIPS
+
+Un `float` se guarda como `double` en sus 8 bytes y se opera en los registros
+`$f`. La Parte A ya convirtió con `itof` los `int` que se mezclan con `float`, así
+que los dos operandos siempre tienen el mismo tipo.
+
+| Cuádruplo | MIPS |
+|-----------|------|
+| `t = (float) a` | `lw $t0, a` / `mtc1 $t0, $f0` / `cvt.d.w $f0, $f0` / `s.d $f0, t` |
+| `t = a + b` (y `- * /`) | `l.d $f0, a` / `l.d $f2, b` / `add.d $f0, $f0, $f2` / `s.d $f0, t` |
+| `t = a / b` | antes de `div.d`, salta a `__err_div` si `b` vale `0.0` (`c.eq.d` / `bc1t`) |
+| `t = a < b` (y demás) | `li $t0, 1` / `c.lt.d $f0, $f2` / `movf $t0, $zero` / `sw $t0, t` |
+| `t = -a` | `l.d $f0, a` / `neg.d $f0, $f0` / `s.d $f0, t` |
+| `if_false a goto L` | `l.d $f0, a` / `c.eq.d $f0, 0.0` / `bc1t L` |
+
+Las comparaciones dejan un `int` (1 o 0). MIPS solo tiene `c.lt.d`, `c.le.d` y
+`c.eq.d`: `a > b` se calcula como `b < a`, y `a != b` como `a == b` con el
+resultado invertido (`movt`). Las constantes `float` van en `.data` como `.double`.
+Una función `float` devuelve su valor en `$f0` en lugar de `$v0`, e `imprimir` lo
+muestra con la llamada al sistema `print_double`.
+
 ### Errores de ejecución
 
 | Situación | Mensaje |
@@ -419,9 +443,12 @@ Las constantes se cargan con `li` en lugar de `lw`. La división trunca hacia ce
 | `tests/caso_valido.txt` | `Nota 1: 8`, `Nota 2: 9`, `Nota 3: 7`, `Promedio: 8`, `Estado: Aprobado` | `tests/capturas/caso_valido.png` |
 | `tests/caso_recursion.txt` | `Serie de Fibonacci:` y los pares `0 0` a `9 34` | `tests/capturas/caso_recursion.png` |
 | `tests/caso_error_division.txt` | `Antes de dividir` y `[ERROR DE EJECUCION] Division entre cero` | `tests/capturas/caso_error_division.png` |
+| `tests/caso_float.txt` (extra) | `grande 12.0` | — |
 
 Los `tests/caso_valido_*.txt` son casos de las fases anteriores: no tienen errores
-de análisis, pero los que operan con `float` no generan `.asm`.
+de análisis. `caso_valido_semantico.txt` no genera `.asm` porque concatena
+`string`, y `caso_valido_control.txt` trae a propósito un `for (;;)` que nunca
+termina, así que no conviene correrlo en MARS.
 
 `test_generacion.py` ejecuta MARS si hay Java y encuentra `Mars4_5.jar` en
 `../herramientas/` o en la ruta de la variable `MARS_JAR`; si no, omite esa prueba.

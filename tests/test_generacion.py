@@ -36,7 +36,25 @@ SALIDAS = {
     'presentacion/error_ejecucion_sin_return.txt': [
         '1', '-1',
         "[ERROR DE EJECUCION] La funcion 'signo' termino sin retornar un valor"],
+    'caso_float.txt': ['grande 12.0'],
 }
+
+# Extra float: cada operación, el menos unario, las condiciones y la división entre 0.0.
+OPERACIONES_FLOAT = """
+void main() {
+    float a = 7.5, b = 2;
+    float c = 0;
+    imprimir(a + b, a - b, a * b, a / b);
+    imprimir(-a, a < b, a > b, a <= 7.5, a >= 8, a == 7.5, a != 7.5);
+    if (b) imprimir("b no es cero");
+    if (c) imprimir("no debe salir");
+    while (c < 1.5) c = c + 0.5;
+    imprimir(c);
+    imprimir(a / (c - c));
+}
+"""
+SALIDA_FLOAT = ['9.5 5.5 15.0 3.75', '-7.5 0 1 1 0 1 0', 'b no es cero', '1.5',
+                '[ERROR DE EJECUCION] Division entre cero']
 
 
 def read(name):
@@ -84,9 +102,14 @@ class TestGeneracion(unittest.TestCase):
         self.assertIn('li $t0, 10\n', assembly)
         self.assertIn('li $t0, 0\n', assembly)
 
-    def test_float_no_soportado(self):
+    def test_float_usa_double(self):
+        _, assembly = compile_code("float x = -(1.5 + 1); int y = x > 2.0;")
+        for instruction in ('add.d', 'neg.d', 'c.lt.d', 'movf'):
+            self.assertIn(instruction, assembly)
+
+    def test_string_no_soportado(self):
         with self.assertRaises(MipsError):
-            compile_code("float x = 1.5 + 1.0;")
+            compile_code('string s = "a" + "b";')
 
 
 @unittest.skipUnless(mars_available(), "requiere Java y Mars4_5.jar")
@@ -108,6 +131,10 @@ class TestEnMars(unittest.TestCase):
             with self.subTest(name):
                 _, assembly = compile_code(read(name))
                 self.assertEqual(self.run_mars(assembly), expected)
+
+    def test_operaciones_float(self):
+        _, assembly = compile_code(OPERACIONES_FLOAT)
+        self.assertEqual(self.run_mars(assembly), SALIDA_FLOAT)
 
 
 if __name__ == '__main__':

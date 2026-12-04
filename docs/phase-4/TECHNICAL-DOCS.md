@@ -9,8 +9,8 @@ ensamblador MIPS32 para MARS 4.5. Ver también el [enunciado](ASSIGNMENT.md), el
 ## 1. Objetivo y alcance
 
 Convertir un programa sin errores de análisis en un archivo `.asm` ejecutable.
-El código intermedio maneja `int`, `float` y `string`; MIPS traduce datos `int` y
-textos fijos dentro de `imprimir`.
+El código intermedio maneja `int`, `float` y `string`; MIPS traduce datos `int`,
+`float` (extra opcional) y textos fijos dentro de `imprimir`.
 
 | Archivo | Contenido |
 |---------|-----------|
@@ -33,6 +33,7 @@ textos fijos dentro de `imprimir`.
 | Operaciones, comparaciones y menos unario | `MipsGenerator.binary`, `translate` |
 | `if_false` | `MipsGenerator.translate` |
 | División entre cero | `binary` y `__err_div` |
+| Extra: `float` en MIPS | `binary_float`, `jump_if_zero`, `FLOAT_OPS`, `FLOAT_CMP` |
 | Opciones `--cuadruplos` y `--asm` | `main.py` |
 
 ## 3. Código intermedio
@@ -73,8 +74,14 @@ funciones `f_<nombre>` y las rutinas de apoyo.
 - **Operaciones.** `binary` carga los operandos en `$t0` y `$t1`, opera y guarda.
   `INT_OPS` relaciona cada operador con su instrucción; `/` comprueba antes el
   divisor.
-- **Tipos no soportados.** `require_int` lanza `MipsError` ante una operación,
-  un menos unario o una condición con `float` o `string`.
+- **`float` (extra).** Si el operando es `float`, `binary` pasa a
+  `binary_float`, que carga los dos `double` en `$f0` y `$f2` y usa `FLOAT_OPS`
+  (`add.d`, `sub.d`, `mul.d`, `div.d`). Las comparaciones (`FLOAT_CMP`) usan
+  `c.lt.d`, `c.le.d` o `c.eq.d` y dejan 1 o 0 en `$t0` con `movf`/`movt`; `>` y
+  `>=` intercambian los operandos. El menos unario usa `neg.d`, e `if_false` y la
+  división comparan contra `0.0` con `jump_if_zero`.
+- **Tipos no soportados.** `require_number` lanza `MipsError` ante una operación,
+  un menos unario o una condición con `string`.
 - **Ya resuelto en la plantilla.** Copia, `itof`, `param`, `call`, `return`,
   `imprimir`, prólogo, epílogo y runtime.
 
@@ -82,7 +89,7 @@ funciones `f_<nombre>` y las rutinas de apoyo.
 
 | Error | Cómo se detecta |
 |-------|-----------------|
-| División entre cero | `beq $t1, $zero, __err_div` antes de cada `div` |
+| División entre cero | `beq $t1, $zero, __err_div` antes de cada `div`; con `float`, `c.eq.d` contra `0.0` y `bc1t __err_div` |
 | Más de 1000 llamadas anidadas | el prólogo cuenta en `__depth` |
 | Función no `void` sin `return` | al llegar a `end_func` |
 
@@ -107,11 +114,11 @@ Para ejecutarlo:  java -jar Mars4_5.jar nc tests/caso_valido.asm
 Resultado: COMPILACIÓN EXITOSA
 ```
 
-Programa que opera con `float`:
+Programa que concatena `string` (no se traduce a MIPS):
 
 ```
 === CÓDIGO MIPS ===
-Error: la generación de MIPS no soporta la operación '+' con float
+Error: la generación de MIPS no soporta la operación '+' con string
 Resultado: 1 error(es) encontrados
 ```
 
@@ -126,8 +133,10 @@ python -m unittest discover -s tests -v
 | `test_codigo_intermedio` | Primeras instrucciones de `caso_valido.txt` |
 | `test_ensamblador_entregado_al_dia` | `caso_valido.asm` coincide con el generado |
 | `test_ceros_a_la_izquierda` | `010` se carga como 10, no como octal |
-| `test_float_no_soportado` | `float` da `MipsError` |
-| `test_salidas` | Salida en MARS de los siete casos ejecutables |
+| `test_float_usa_double` | Las operaciones `float` usan instrucciones `.d` |
+| `test_string_no_soportado` | Concatenar `string` da `MipsError` |
+| `test_salidas` | Salida en MARS de los ocho casos ejecutables (incluye `caso_float.txt`) |
+| `test_operaciones_float` | En MARS: cada operación `float`, comparaciones, menos unario, condiciones y división entre `0.0` |
 
 `test_salidas` necesita Java y `Mars4_5.jar` (en `../herramientas/` o en la
 variable `MARS_JAR`); si no están, se omite. Si se cambia `mips.py`, hay que
@@ -135,7 +144,11 @@ volver a generar `tests/caso_valido.asm`.
 
 ## 9. Decisiones y limitaciones
 
-- **Sin `float` ni operaciones con `string` en MIPS.** Son extras opcionales.
+- **`float` en MIPS (extra).** Se implementó con `double`. La división entre
+  `0.0` se trata como error de ejecución, igual que con `int`, en vez de dar
+  infinito.
+- **Sin operaciones con `string` en MIPS.** Es un extra opcional que no se hizo;
+  `__concat` y `__strequal` siguen en el runtime de la plantilla.
 - **Sin asignación de registros ni optimización.** Cada cuádruplo lee y escribe
   en memoria, como pide el enunciado.
 - **Desbordamiento aritmético.** `add` y `sub` detienen el programa en MARS con
