@@ -1,0 +1,9 @@
+// Error de ejecución: recursión sin caso base
+int contar(int n) {
+    return contar(n + 1);
+}
+
+void main() {
+    imprimir("Antes de la llamada");
+    imprimir(contar(0));
+}

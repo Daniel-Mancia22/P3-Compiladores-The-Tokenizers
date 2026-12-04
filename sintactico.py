@@ -27,6 +27,8 @@ class ASTNode:
     def pretty(self, prefix: str = "", is_last: bool = True, is_root: bool = True) -> str:
         """Devuelve el árbol como texto con sangría."""
         label = self.kind if self.value is None else f"{self.kind}: {self.value}"
+        if hasattr(self, 'type'):           # lo anota la Fase 3
+            label += f" [{self.type}]"
         if is_root:
             lines, child_prefix = [label], ""
         else:

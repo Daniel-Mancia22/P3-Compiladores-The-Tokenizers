@@ -245,15 +245,16 @@ Dos protecciones evitan problemas típicos de la recuperación:
 
 ## 7. Integración con el analizador léxico
 
-`main.py` ejecuta primero el léxico (Fase 1) e imprime tokens y errores léxicos;
-luego pasa la lista de tokens válidos al parser e imprime los errores sintácticos.
-El AST se imprime solo si no hubo errores sintácticos. Después corre la
+`main.py` ejecuta primero el léxico (Fase 1) e imprime los errores léxicos (y los
+tokens con `--tokens`); luego pasa la lista de tokens válidos al parser e imprime
+los errores sintácticos. El AST se imprime con `--ast` y solo si no hubo errores
+sintácticos. Después corre la
 [Fase 3](../phase-3/TECHNICAL-DOCS.md) y al final se imprime el resultado, con
 código 0 sin errores o 1 con errores.
 
 ## 8. Salida
 
-Programa válido (`int x = factorial(5);`), después de la salida léxica:
+Programa válido (`int x = factorial(5);`) con `--ast`, después de la salida léxica:
 
 ```
 === ANÁLISIS SINTÁCTICO ===
@@ -282,7 +283,7 @@ Errores sintácticos: 3
 
 | Archivo en `tests/` | Resultado esperado |
 |---------------------|--------------------|
-| `caso_valido_completo.txt` | Programa completo: 0 errores, con AST |
+| `caso_valido_completo.txt` | Programa completo: 0 errores (AST con `--ast`) |
 | `caso_valido_expresiones.txt` | Precedencia, asociatividad y paréntesis: 0 errores |
 | `caso_valido_control.txt` | Estructuras de control anidadas: 0 errores |
 | `caso_valido_funciones.txt` | Funciones, parámetros y llamadas: 0 errores |

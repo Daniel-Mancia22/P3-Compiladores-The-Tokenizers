@@ -15,6 +15,8 @@ ver el [README principal](../../README.md).
   [documentación técnica](../phase-2/TECHNICAL-DOCS.md): análisis sintáctico.
 - [Fase 3 – Enunciado](../phase-3/ASSIGNMENT.md) y
   [documentación técnica](../phase-3/TECHNICAL-DOCS.md): análisis semántico.
+- [Fase 4 – Enunciado](../phase-4/ASSIGNMENT.md) y
+  [documentación técnica](../phase-4/TECHNICAL-DOCS.md): código intermedio y MIPS.
 
 ## Stack
 
@@ -32,14 +34,14 @@ ver el [README principal](../../README.md).
 ## Cómo probar
 
 ```bash
-python main.py tests/caso_valido_completo.txt
+python main.py tests/caso_valido.txt
 python main.py tests/presentacion/error_sintactico.txt
 python main.py tests/presentacion/error_semantico.txt
 python -m unittest discover -s tests -v
 ```
 
-El caso válido no debe reportar errores; el caso con errores debe reportarlos
-todos en una sola ejecución sin detenerse.
+El caso válido no debe reportar errores y genera su `.asm`; el caso con errores
+debe reportarlos todos en una sola ejecución sin detenerse.
 
 ## Qué no subir al repositorio
 

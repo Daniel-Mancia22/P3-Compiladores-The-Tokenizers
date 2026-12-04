@@ -1,0 +1,29 @@
+// Funciones, if/else, while, for y recursión (solo enteros)
+int total = 0;                          // variable global
+
+int factorial(int n) {
+    if (n <= 1) return 1;
+    return n * factorial(n - 1);
+}
+
+int esPar(int n) {
+    return n - (n / 2) * 2 == 0;
+}
+
+void acumular(int valor) {
+    total = total + valor;
+}
+
+void main() {
+    int i = 1;
+    while (i <= 5) {
+        acumular(i);
+        i = i + 1;
+    }
+    imprimir("Suma de 1 a 5:", total);
+
+    for (int n = 3; n <= 6; n = n + 1) {
+        if (esPar(n)) imprimir(n, "es par, factorial:", factorial(n));
+        else imprimir(n, "es impar, factorial:", factorial(n));
+    }
+}
