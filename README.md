@@ -8,7 +8,7 @@ código intermedio y produce un archivo `.asm` para el simulador MARS 4.5.
 
 - Daniel Mancia — MF22-I04-001
 - Josue Tespan — _carné pendiente_
-- Milton Cuadra — _carné pendiente_
+- Milton Cuadra — CM22-I04-001
 
 ## Manual de usuario
 
