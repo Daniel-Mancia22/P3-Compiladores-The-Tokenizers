@@ -213,7 +213,7 @@ Reglas: primera línea ≤ 72 caracteres, sin punto final, un cambio lógico por
 
 - Título con el mismo formato que un commit.
 - Descripción: qué cambia, cómo probarlo y salida de ejemplo si aplica.
-- Debe ejecutar `python main.py tests/caso_valido.txt` sin romperse.
+- Debe ejecutar `python main.py tests/caso_valido_completo.txt` sin romperse.
 - Mínimo 1 aprobación de otro integrante antes de hacer merge.
 
 ## 7. Buenas prácticas

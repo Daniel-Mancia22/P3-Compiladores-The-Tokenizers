@@ -1,0 +1,25 @@
+int contador = 0;
+float precio = 9.99;
+string nombre = "Ana";
+
+int duplicar(int n) {
+    return n * 2;
+}
+
+void saludar() {
+    return 1;                       // return con valor en void
+}
+
+int main() {
+    int contador = 5;               // oculta la global: no es error
+    float total;
+    int contador = 10;              // redeclaración
+    total = precio * cantidad;      // no declarada
+    contador = nombre;              // asignación incompatible
+    nombre = nombre - "x";          // operandos incompatibles
+    duplicar(1, 2);                 // cantidad de argumentos
+    total = saludar() + 1;          // void en una expresión
+    if (nombre) { contador = 1; }   // condición no numérica
+    edad(3);                        // función no declarada
+    return;                         // return sin valor
+}

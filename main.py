@@ -8,44 +8,42 @@ Punto de entrada del programa. Uso:
 Fase 1: análisis léxico (tokens y errores léxicos).
 Fase 2: análisis sintáctico (errores sintácticos y AST).
 Fase 3: análisis semántico (errores semánticos y tabla de símbolos).
+
+Termina con código 0 si no hubo errores y 1 si los hubo.
 """
 import sys
 
-from ast_nodes import dump
 from lexer import Lexer
 from semantico import SemanticAnalyzer, format_table
-from syntax_parser import Parser
+from sintactico import Parser
+
+# Permite árboles profundos, como muchos 'else if' seguidos.
+RECURSION_LIMIT = 3000
 
 
 def read_source(path: str) -> str:
-    """Lee el archivo fuente en UTF-8; termina el programa si no se puede abrir."""
+    """Lee el archivo fuente en UTF-8; termina el programa si no se puede leer."""
     try:
-        with open(path, encoding='utf-8') as f:
+        # 'utf-8-sig' descarta el BOM que agregan algunos editores de Windows.
+        with open(path, encoding='utf-8-sig') as f:
             return f.read()
     except OSError as exc:
         print(f"Error: no se pudo leer '{path}': {exc.strerror}")
-        sys.exit(1)
+    except UnicodeDecodeError:
+        print(f"Error: no se pudo leer '{path}': el archivo no está codificado en UTF-8")
+    sys.exit(1)
 
 
-def main() -> None:
-    # La consola de Windows puede no usar UTF-8 y fallaría con 'Línea' o 'LÉXICO'.
-    sys.stdout.reconfigure(encoding='utf-8')
-
-    if len(sys.argv) != 2:
-        print("Uso: python main.py <archivo_fuente>")
-        sys.exit(1)
-
-    # ---------------- Fase 1: análisis léxico ----------------
-    tokens, errors = Lexer(read_source(sys.argv[1])).tokenize()
-
-    # El lexer devuelve dos listas; se unen y ordenan para imprimir en orden de aparición.
+def print_lexical(tokens, errors) -> None:
+    """Imprime tokens y errores léxicos en orden de aparición."""
     events = [(t.line, t.column, 'token', t) for t in tokens]
     events += [(e.line, e.column, 'error', e) for e in errors]
     events.sort(key=lambda ev: (ev[0], ev[1]))
 
     for line, col, kind, item in events:
         if kind == 'token':
-            print(f"[TOKEN] Tipo: {item.type}| Lexema: '{item.value}'| "
+            lexeme = f"'{item.value}'"
+            print(f"[TOKEN] Tipo: {item.type:<16}| Lexema: {lexeme:<12}| "
                   f"Posición: [Línea {line}, Col {col}]")
         else:
             print(f"[ERROR LÉXICO] {item.message} '{item.char}' en "
@@ -53,32 +51,69 @@ def main() -> None:
 
     print(f"\nTokens: {len(tokens)} | Errores léxicos: {len(errors)}")
 
-    # ---------------- Fase 2: análisis sintáctico ----------------
-    program, syntax_errors = Parser(tokens).parse()
 
-    print("\n=== ANÁLISIS SINTÁCTICO ===")
-    for err in syntax_errors:
+def print_syntax_errors(errors) -> None:
+    for err in errors:
         print(f"[ERROR SINTÁCTICO] {err.message} en "
               f"Posición: [Línea {err.line}, Col {err.column}]")
-    print(f"Errores sintácticos: {len(syntax_errors)}")
+    print(f"Errores sintácticos: {len(errors)}")
 
-    # ---------------- Fase 3: análisis semántico ----------------
-    table, semantic_errors = SemanticAnalyzer().analyze(program)
 
-    print("\n=== ANÁLISIS SEMÁNTICO ===")
-    for err in semantic_errors:
+def print_ast(program) -> None:
+    try:
+        print(program.pretty())
+    except RecursionError:
+        print("Error: el árbol es demasiado profundo para imprimirlo")
+
+
+def run_semantic(program) -> int:
+    """Imprime errores y tabla de símbolos; retorna cuántos errores hubo."""
+    table, errors = SemanticAnalyzer().analyze(program)
+    for err in errors:
         print(f"[ERROR SEMÁNTICO] {err.message} en "
               f"Posición: [Línea {err.line}, Col {err.column}]")
-    print(f"Errores semánticos: {len(semantic_errors)}")
+    if not errors:
+        print("Análisis semántico completado sin errores.")
+    print("\n=== TABLA DE SÍMBOLOS ===")
+    print(format_table(table))
+    print(f"\nErrores semánticos: {len(errors)}")
+    return len(errors)
 
-    if not errors and not syntax_errors and not semantic_errors:
-        print("\n=== TABLA DE SÍMBOLOS ===")
-        print(format_table(table))
-        print("\n=== AST ===")
-        print(dump(program), end="")
+
+def main() -> int:
+    # La consola de Windows puede no usar UTF-8 y fallaría con 'Línea' o 'LÉXICO'.
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.setrecursionlimit(RECURSION_LIMIT)
+
+    if len(sys.argv) != 2:
+        print("Uso: python main.py <archivo_fuente>")
+        return 1
+
+    source = read_source(sys.argv[1])
+    print("=== ANÁLISIS LÉXICO ===")
+    tokens, lexical_errors = Lexer(source).tokenize()
+    print_lexical(tokens, lexical_errors)
+
+    print("\n=== ANÁLISIS SINTÁCTICO ===")
+    program, syntax_errors = Parser(tokens).parse()
+    if not syntax_errors:
+        print("Análisis sintáctico completado sin errores.")
+        print_ast(program)
+    print_syntax_errors(syntax_errors)
+
+    print("\n=== ANÁLISIS SEMÁNTICO ===")
+    errors = len(lexical_errors) + len(syntax_errors)
+    if errors:
+        print("Análisis semántico omitido: corrija primero los errores anteriores.")
     else:
-        print("\n(AST y tabla final no mostrados: el programa tiene errores)")
+        errors = run_semantic(program)
+
+    if errors:
+        print(f"Resultado: {errors} error(es) encontrados")
+        return 1
+    print("Resultado: COMPILACIÓN EXITOSA")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

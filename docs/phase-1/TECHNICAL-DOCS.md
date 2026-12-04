@@ -33,8 +33,8 @@ sintácticos corresponden a la Fase 2.
 | No detenerse ante un error | `tokenize()` registra el error y continúa | ✔ |
 | Formato de salida indicado | `main.py` | ✔ |
 | `main.py`, `lexer.py` | Raíz del repositorio | ✔ |
-| `tests/caso_valido.txt` | Sin errores léxicos | ✔ |
-| `tests/caso_error.txt` (≥ 3 errores) | 6 errores de 4 tipos | ✔ |
+| `tests/caso_valido.txt` | `caso_valido_completo.txt`, sin errores léxicos | ✔ |
+| `tests/caso_error.txt` (≥ 3 errores) | `presentacion/error_lexico.txt`, 6 errores léxicos | ✔ |
 | README documentado | Este documento y el README principal | ✔ |
 
 ## 3. Especificación del lenguaje
@@ -126,10 +126,12 @@ flowchart TD
 
 ### Integración con `main.py`
 
-`main.py` lee el archivo en UTF-8, ejecuta `Lexer(code).tokenize()` y recibe dos
-listas independientes. Las une, las ordena por (línea, columna) para imprimirlas
+`main.py` lee el archivo en UTF-8 (con o sin BOM). Si no puede abrirlo o no está
+en UTF-8, muestra un mensaje de error y termina con código 1, sin traceback.
+Luego ejecuta `Lexer(code).tokenize()` y recibe dos listas independientes. Las une, las ordena por (línea, columna) para imprimirlas
 en el orden en que aparecen en el código y muestra un resumen final. Fuerza la
-salida a UTF-8 para que la consola de Windows imprima `Línea` y `LÉXICO`.
+salida a UTF-8 para que la consola de Windows imprima `Línea` y `LÉXICO`. Termina
+con código 0 si no hubo errores y 1 si los hubo.
 
 ## 5. Manejo de errores léxicos
 
@@ -145,21 +147,22 @@ El análisis nunca se detiene: cada error se registra y el lexer sigue.
 ## 6. Formato de salida
 
 ```
-[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 2, Col 1]
+=== ANÁLISIS LÉXICO ===
+[TOKEN] Tipo: PR_INT          | Lexema: 'int'       | Posición: [Línea 2, Col 1]
 [ERROR LÉXICO] Carácter no reconocido '$' en Posición: [Línea 2, Col 14]
 ```
 
-Al final se imprime un resumen: `Tokens: N | Errores léxicos: M`.
+Las columnas del tipo y del lexema van alineadas. Al final se imprime un resumen: `Tokens: N | Errores léxicos: M`.
 
-Ejemplo real con `python main.py tests/caso_error.txt` (fragmento):
+Ejemplo real con `python main.py tests/presentacion/error_lexico.txt` (fragmento):
 
 ```
-[TOKEN] Tipo: PR_INT| Lexema: 'int'| Posición: [Línea 2, Col 1]
-[TOKEN] Tipo: ID| Lexema: 'limite'| Posición: [Línea 2, Col 5]
-[TOKEN] Tipo: OP_ASSIGN| Lexema: '='| Posición: [Línea 2, Col 12]
+[TOKEN] Tipo: PR_INT          | Lexema: 'int'       | Posición: [Línea 2, Col 1]
+[TOKEN] Tipo: ID              | Lexema: 'limite'    | Posición: [Línea 2, Col 5]
+[TOKEN] Tipo: OP_ASSIGN       | Lexema: '='         | Posición: [Línea 2, Col 12]
 [ERROR LÉXICO] Carácter no reconocido '$' en Posición: [Línea 2, Col 14]
-[TOKEN] Tipo: INT_LITERAL| Lexema: '100'| Posición: [Línea 2, Col 16]
-[TOKEN] Tipo: DELIM_SEMICOLON| Lexema: ';'| Posición: [Línea 2, Col 19]
+[TOKEN] Tipo: INT_LITERAL     | Lexema: '100'       | Posición: [Línea 2, Col 16]
+[TOKEN] Tipo: DELIM_SEMICOLON | Lexema: ';'         | Posición: [Línea 2, Col 19]
 ...
 [ERROR LÉXICO] Número mal formado '12abc' en Posición: [Línea 4, Col 13]
 [ERROR LÉXICO] Cadena sin cerrar '"hola sin cerrar;' en Posición: [Línea 5, Col 17]
@@ -171,12 +174,13 @@ Tokens: 36 | Errores léxicos: 6
 
 | Archivo | Qué cubre | Resultado esperado |
 |---------|-----------|--------------------|
-| `tests/caso_valido.txt` | Todos los tipos de token, comentarios `//` y `/* */`, cadena con escape, función, `if`/`else`, `while` y `for` | 129 tokens, 0 errores |
-| `tests/caso_error.txt` | `$`, `12abc`, cadena sin cerrar, `#`, `@` y comentario sin cerrar | 36 tokens, 6 errores; el análisis llega al final del archivo |
+| `tests/caso_valido_completo.txt` | Palabras reservadas, identificadores, literales, operadores, delimitadores, comentarios `//` y `/* */`, función, `if`/`else`, `while` y `for` | 182 tokens, 0 errores |
+| `tests/presentacion/error_lexico.txt` | `$`, `12abc`, cadena sin cerrar, `#`, `@` y comentario sin cerrar | 36 tokens, 6 errores; el análisis llega al final del archivo |
+| `tests/presentacion/error_sintactico.txt` | `$`, `@` y `#` junto a los errores sintácticos | 3 errores léxicos |
 
 ```bash
-python main.py tests/caso_valido.txt
-python main.py tests/caso_error.txt
+python main.py tests/caso_valido_completo.txt
+python main.py tests/presentacion/error_lexico.txt
 ```
 
 ## 8. Decisiones de diseño y limitaciones
